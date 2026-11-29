@@ -1,0 +1,7 @@
+CS 499 Milestone Two | Joshua Kelly
+
+Read SUBMISSION_NOTES.md for redactions and scope.
+Run instructions: enhancements/01_Software_Engineering/README.md
+Test evidence: enhancements/01_Software_Engineering/docs/TEST_RESULTS.md
+Integrity: python verify_checksums.py
+The final narrative is supplied separately as a Word document.

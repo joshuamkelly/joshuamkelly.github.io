@@ -1,0 +1,20 @@
+.........................................................s.....          [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.10/site-packages/dash/testing/plugin.py:104
+  .venv/lib/python3.10/site-packages/dash/testing/plugin.py:104: PytestRemovedIn10Warning: The hookimpl pytest_addhooks uses old-style configuration options (marks or attributes).
+  Please use the pytest.hookimpl(tryfirst=True) decorator instead
+   to configure the hooks.
+   See https://docs.pytest.org/en/latest/deprecations.html#configuring-hook-specs-impls-using-markers
+    @pytest.mark.tryfirst
+
+tests/test_app.py::test_http_callback
+tests/test_app.py::test_http_callback
+tests/test_app.py::test_http_callback
+  .venv/lib/python3.10/site-packages/dash/development/base_component.py:159: DeprecationWarning: 
+  The dash_table.DataTable will be removed from the builtin dash components in a future major version.
+  We recommend using dash-ag-grid as a replacement. Install with `pip install dash[ag-grid]`.
+  
+    self._validate_deprecation()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+62 passed, 1 skipped, 4 warnings in 3.70s

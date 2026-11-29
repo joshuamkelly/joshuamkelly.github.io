@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-15",
+  "local_originals_modified": false,
+  "files": [
+    {
+      "source_path": "original/CS340_Animal_Rescue/Module Seven/Project Two Guidelines and Rubric.html/ProjectTwoDashboard.ipynb",
+      "source_sha256": "b41538d9186d201f3cb95b9283c0b2af242d8929f868493bc32537f6d0a8417a",
+      "submission_path": "original/CS340_Animal_Rescue/Module Seven/Project Two Guidelines and Rubric.html/ProjectTwoDashboard.ipynb",
+      "submission_sha256": "119d74681acb0dbc4210a370a2065ac781248a1d289171bcaeeea0225ec3722c",
+      "changes": [
+        "Replace username and password literals with required CS340_MONGODB_USERNAME and CS340_MONGODB_PASSWORD environment lookups",
+        "Remove saved outputs, execution counts, attachments, and cell metadata; retain minimal kernel metadata",
+        "Serialize notebook JSON with standard indentation"
+      ]
+    },
+    {
+      "source_path": "original/CS340_Animal_Rescue/Module Seven/Project Two Guidelines and Rubric.html/CRUD_Python_Module.py",
+      "source_sha256": "a3efbcd8689663604eeb67e4f27393368adf2c881f71fce7b733ede022eb3b49",
+      "submission_path": "original/CS340_Animal_Rescue/Module Seven/Project Two Guidelines and Rubric.html/CRUD_Python_Module.py",
+      "submission_sha256": "a3efbcd8689663604eeb67e4f27393368adf2c881f71fce7b733ede022eb3b49",
+      "changes": [
+        "None; byte-identical original CRUD module"
+      ]
+    }
+  ]
+}

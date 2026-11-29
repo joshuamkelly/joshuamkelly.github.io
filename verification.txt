@@ -1,0 +1,26 @@
+Publication check: November 29, 2026
+Local paths normalized in this public copy only. Raw evidence remains private.
+
+...................s.....................................s.....          [100%]
+=============================== warnings summary ===============================
+enhancements/01_Software_Engineering/.venv/lib/python3.10/site-packages/dash/testing/plugin.py:104
+  <CS499_WORKSPACE>/enhancements/01_Software_Engineering/.venv/lib/python3.10/site-packages/dash/testing/plugin.py:104: PytestRemovedIn10Warning: The hookimpl pytest_addhooks uses old-style configuration options (marks or attributes).
+  Please use the pytest.hookimpl(tryfirst=True) decorator instead
+   to configure the hooks.
+   See https://docs.pytest.org/en/latest/deprecations.html#configuring-hook-specs-impls-using-markers
+    @pytest.mark.tryfirst
+
+tests/test_app.py::test_http_callback
+tests/test_app.py::test_http_callback
+tests/test_app.py::test_http_callback
+  <CS499_WORKSPACE>/enhancements/01_Software_Engineering/.venv/lib/python3.10/site-packages/dash/development/base_component.py:159: DeprecationWarning: 
+  The dash_table.DataTable will be removed from the builtin dash components in a future major version.
+  We recommend using dash-ag-grid as a replacement. Install with `pip install dash[ag-grid]`.
+  
+    self._validate_deprecation()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] ePortfolio/artifacts/enhancement-one/enhancements/01_Software_Engineering/tests/test_browser.py:15: No running demo browser test URL supplied
+SKIPPED [1] ePortfolio/artifacts/enhancement-one/enhancements/01_Software_Engineering/tests/test_live_mongo.py:10: No live test MongoDB URI supplied
+61 passed, 2 skipped, 4 warnings in 0.16s

@@ -1,0 +1,963 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Joshua Kelly's computer science capstone portfolio. Software engineering, testing, and maintainable Python applications."><title>Original and Enhanced Source | Joshua Kelly</title><link rel="stylesheet" href="assets/site.css"></head><body><a class="skip" href="#main">Skip to main content</a><header><p class="eyebrow">Joshua Kelly · SNHU · CS 499</p><h1>Original and Enhanced Source</h1></header><nav aria-label="Portfolio navigation"><div class="nav-inner"><a href="index.html">Home</a><a href="index.html#assessment">Self-assessment</a><a href="index.html#review">Code review</a><a href="enhancement-one.html">Software engineering</a><a href="index.html#algorithms">Algorithms</a><a href="index.html#databases">Databases</a><a href="enhancement-one.html#resources">Resources</a></div></nav><main id="main"><section class="note"><p>The original notebook is a clearly identified publication copy: historical credential literals and saved outputs were removed during submission preparation. Its dashboard logic is preserved. Local original coursework remains unchanged. The original notebook needs its historical environment and missing logo to run; use the enhanced demo for local execution.</p></section><section><h2>Original CS 340 source</h2><details open><summary>ProjectTwoDashboard.ipynb · code cells</summary><pre><code># Setup the Jupyter version of Dash
+from jupyter_dash import JupyterDash
+
+# Configure the necessary Python module imports for dashboard components
+import dash_leaflet as dl
+from dash import dcc, html
+import plotly.express as px
+from dash import dash_table
+from dash.dependencies import Input, Output
+import base64
+JupyterDash.infer_jupyter_proxy_config()
+
+# Configure OS routines
+import os
+import re
+
+# Configure the plotting routines
+import pandas as pd
+
+# Import your CRUD module
+from CRUD_Python_Module import AnimalShelter
+
+###########################
+# Data Manipulation / Model
+###########################
+username = os.environ[&quot;CS340_MONGODB_USERNAME&quot;]
+password = os.environ[&quot;CS340_MONGODB_PASSWORD&quot;]
+
+# Connect to database via CRUD Module
+db = AnimalShelter(username, password)
+
+# Read all records for initial unfiltered table
+df = pd.DataFrame.from_records(db.read({}))
+
+# Remove Mongo _id because Dash DataTable does not like ObjectId
+if &#x27;_id&#x27; in df.columns:
+    df.drop(columns=[&#x27;_id&#x27;], inplace=True)
+
+#########################
+# Dashboard Layout / View
+#########################
+app = JupyterDash(__name__)
+
+# Grazioso Salvare logo
+image_filename = &#x27;Grazioso Salvare Logo.png&#x27;
+encoded_image = base64.b64encode(open(image_filename, &#x27;rb&#x27;).read()).decode()
+
+app.layout = html.Div([
+    html.Div([
+        html.A(
+            html.Img(
+                src=&#x27;data:image/png;base64,{}&#x27;.format(encoded_image),
+                style={&#x27;height&#x27;: &#x27;120px&#x27;}
+            ),
+            href=&#x27;https://www.snhu.edu&#x27;,
+            target=&#x27;_blank&#x27;
+        ),
+        html.H1(&#x27;Joshua Kelly - SNHU CS-340 Dashboard&#x27;)
+    ], style={&#x27;textAlign&#x27;: &#x27;center&#x27;}),
+
+    html.Hr(),
+
+    html.Div([
+        dcc.RadioItems(
+            id=&#x27;filter-type&#x27;,
+            options=[
+                {&#x27;label&#x27;: &#x27;All&#x27;, &#x27;value&#x27;: &#x27;all&#x27;},
+                {&#x27;label&#x27;: &#x27;Water Rescue&#x27;, &#x27;value&#x27;: &#x27;water&#x27;},
+                {&#x27;label&#x27;: &#x27;Mountain or Wilderness Rescue&#x27;, &#x27;value&#x27;: &#x27;mountain&#x27;},
+                {&#x27;label&#x27;: &#x27;Disaster or Individual Tracking&#x27;, &#x27;value&#x27;: &#x27;disaster&#x27;},
+                {&#x27;label&#x27;: &#x27;Reset&#x27;, &#x27;value&#x27;: &#x27;reset&#x27;}
+            ],
+            value=&#x27;all&#x27;,
+            labelStyle={&#x27;display&#x27;: &#x27;inline-block&#x27;, &#x27;margin-right&#x27;: &#x27;20px&#x27;}
+        )
+    ], style={&#x27;margin-bottom&#x27;: &#x27;20px&#x27;}),
+
+    html.Hr(),
+
+    dash_table.DataTable(
+        id=&#x27;datatable-id&#x27;,
+        columns=[{&quot;name&quot;: i, &quot;id&quot;: i, &quot;deletable&quot;: False, &quot;selectable&quot;: True} for i in df.columns],
+        data=df.to_dict(&#x27;records&#x27;),
+        page_size=10,
+        sort_action=&#x27;native&#x27;,
+        filter_action=&#x27;native&#x27;,
+        row_selectable=&#x27;single&#x27;,
+        selected_rows=[0],
+        style_table={&#x27;overflowX&#x27;: &#x27;auto&#x27;},
+        style_cell={
+            &#x27;textAlign&#x27;: &#x27;left&#x27;,
+            &#x27;minWidth&#x27;: &#x27;120px&#x27;,
+            &#x27;width&#x27;: &#x27;120px&#x27;,
+            &#x27;maxWidth&#x27;: &#x27;180px&#x27;
+        }
+    ),
+
+    html.Br(),
+    html.Hr(),
+
+    html.Div(
+        className=&#x27;row&#x27;,
+        style={&#x27;display&#x27;: &#x27;flex&#x27;},
+        children=[
+            html.Div(
+                id=&#x27;graph-id&#x27;,
+                className=&#x27;col s12 m6&#x27;,
+            ),
+            html.Div(
+                id=&#x27;map-id&#x27;,
+                className=&#x27;col s12 m6&#x27;,
+            )
+        ]
+    )
+])
+
+#############################################
+# Interaction Between Components / Controller
+#############################################
+
+def breed_regex_query(breeds):
+    return {&#x27;$regex&#x27;: &#x27;|&#x27;.join([re.escape(b) for b in breeds]), &#x27;$options&#x27;: &#x27;i&#x27;}
+
+@app.callback(
+    Output(&#x27;datatable-id&#x27;, &#x27;data&#x27;),
+    [Input(&#x27;filter-type&#x27;, &#x27;value&#x27;)]
+)
+def update_dashboard(filter_type):
+
+    if filter_type == &#x27;water&#x27;:
+        query = {
+            &#x27;animal_type&#x27;: &#x27;Dog&#x27;,
+            &#x27;breed&#x27;: breed_regex_query([
+                &#x27;Labrador Retriever&#x27;,
+                &#x27;Chesapeake Bay Retriever&#x27;,
+                &#x27;Newfoundland&#x27;
+            ]),
+            &#x27;sex_upon_outcome&#x27;: &#x27;Intact Female&#x27;,
+            &#x27;age_upon_outcome_in_weeks&#x27;: {&#x27;$gte&#x27;: 26, &#x27;$lte&#x27;: 156}
+        }
+
+    elif filter_type == &#x27;mountain&#x27;:
+        query = {
+            &#x27;animal_type&#x27;: &#x27;Dog&#x27;,
+            &#x27;breed&#x27;: breed_regex_query([
+                &#x27;German Shepherd&#x27;,
+                &#x27;Alaskan Malamute&#x27;,
+                &#x27;Old English Sheepdog&#x27;,
+                &#x27;Siberian Husky&#x27;,
+                &#x27;Rottweiler&#x27;
+            ]),
+            &#x27;sex_upon_outcome&#x27;: &#x27;Intact Male&#x27;,
+            &#x27;age_upon_outcome_in_weeks&#x27;: {&#x27;$gte&#x27;: 26, &#x27;$lte&#x27;: 156}
+        }
+
+    elif filter_type == &#x27;disaster&#x27;:
+        query = {
+            &#x27;animal_type&#x27;: &#x27;Dog&#x27;,
+            &#x27;breed&#x27;: breed_regex_query([
+                &#x27;Doberman Pinscher&#x27;,
+                &#x27;German Shepherd&#x27;,
+                &#x27;Golden Retriever&#x27;,
+                &#x27;Bloodhound&#x27;,
+                &#x27;Rottweiler&#x27;
+            ]),
+            &#x27;sex_upon_outcome&#x27;: &#x27;Intact Male&#x27;,
+            &#x27;age_upon_outcome_in_weeks&#x27;: {&#x27;$gte&#x27;: 20, &#x27;$lte&#x27;: 300}
+        }
+
+    else:
+        query = {}
+
+    dff = pd.DataFrame.from_records(db.read(query))
+
+    if dff.empty:
+        return []
+
+    if &#x27;_id&#x27; in dff.columns:
+        dff.drop(columns=[&#x27;_id&#x27;], inplace=True)
+
+    return dff.to_dict(&#x27;records&#x27;)
+
+
+@app.callback(
+    Output(&#x27;graph-id&#x27;, &#x27;children&#x27;),
+    [Input(&#x27;datatable-id&#x27;, &#x27;derived_virtual_data&#x27;)]
+)
+def update_graphs(viewData):
+    if viewData is None or len(viewData) == 0:
+        return []
+
+    dff = pd.DataFrame.from_dict(viewData)
+
+    fig = px.pie(
+        dff,
+        names=&#x27;breed&#x27;,
+        title=&#x27;Breed Distribution&#x27;
+    )
+
+    return [dcc.Graph(figure=fig)]
+
+
+@app.callback(
+    Output(&#x27;datatable-id&#x27;, &#x27;style_data_conditional&#x27;),
+    [Input(&#x27;datatable-id&#x27;, &#x27;selected_columns&#x27;)]
+)
+def update_styles(selected_columns):
+    if selected_columns is None:
+        return []
+
+    return [{
+        &#x27;if&#x27;: {&#x27;column_id&#x27;: i},
+        &#x27;background_color&#x27;: &#x27;#D2F3FF&#x27;
+    } for i in selected_columns]
+
+
+@app.callback(
+    Output(&#x27;map-id&#x27;, &#x27;children&#x27;),
+    [Input(&#x27;datatable-id&#x27;, &#x27;derived_virtual_data&#x27;),
+     Input(&#x27;datatable-id&#x27;, &#x27;derived_virtual_selected_rows&#x27;)]
+)
+def update_map(viewData, index):
+    if viewData is None or len(viewData) == 0:
+        return []
+
+    dff = pd.DataFrame.from_dict(viewData)
+
+    if index is None or len(index) == 0:
+        row = 0
+    else:
+        row = index[0]
+
+    return [
+        dl.Map(
+            style={&#x27;width&#x27;: &#x27;1000px&#x27;, &#x27;height&#x27;: &#x27;500px&#x27;},
+            center=[30.75, -97.48],
+            zoom=10,
+            children=[
+                dl.TileLayer(id=&#x27;base-layer-id&#x27;),
+                dl.Marker(
+                    position=[dff.loc[row, &#x27;location_lat&#x27;], dff.loc[row, &#x27;location_long&#x27;]],
+                    children=[
+                        dl.Tooltip(str(dff.loc[row, &#x27;breed&#x27;])),
+                        dl.Popup([
+                            html.H1(&#x27;Animal Name&#x27;),
+                            html.P(str(dff.loc[row, &#x27;name&#x27;]))
+                        ])
+                    ]
+                )
+            ]
+        )
+    ]
+
+# Run app
+app.run_server()
+
+</code></pre></details><details><summary>CRUD_Python_Module.py · unchanged original</summary><pre><code>from pymongo import MongoClient
+
+
+class AnimalShelter(object):
+    &quot;&quot;&quot;CRUD operations for Animal collection in MongoDB&quot;&quot;&quot;
+
+    def __init__(self, username, password):
+        HOST = &#x27;localhost&#x27;
+        PORT = 27017
+        DB = &#x27;aac&#x27;
+        COL = &#x27;animals&#x27;
+
+        self.client = MongoClient(
+            &#x27;mongodb://%s:%s@%s:%d/?authSource=admin&#x27; % (username, password, HOST, PORT)
+        )
+        self.database = self.client[DB]
+        self.collection = self.database[COL]
+
+    def create(self, data):
+        &quot;&quot;&quot;Insert a document into the MongoDB collection&quot;&quot;&quot;
+        if data is not None:
+            try:
+                self.collection.insert_one(data)
+                return True
+            except Exception as e:
+                print(&quot;Create failed:&quot;, e)
+                return False
+        else:
+            return False
+
+    def read(self, query):
+        &quot;&quot;&quot;Query documents from the MongoDB collection&quot;&quot;&quot;
+        if query is not None:
+            try:
+                data = self.collection.find(query)
+                return list(data)
+            except Exception as e:
+                print(&quot;Read failed:&quot;, e)
+                return []
+        else:
+            return []
+
+    def update(self, query, new_values):
+        &quot;&quot;&quot;Update document(s) in the MongoDB collection&quot;&quot;&quot;
+        if query is not None and new_values is not None:
+            try:
+                result = self.collection.update_many(query, {&quot;$set&quot;: new_values})
+                return result.modified_count
+            except Exception as e:
+                print(&quot;Update failed:&quot;, e)
+                return 0
+        else:
+            return 0
+
+    def delete(self, query):
+        &quot;&quot;&quot;Delete document(s) from the MongoDB collection&quot;&quot;&quot;
+        if query is not None:
+            try:
+                result = self.collection.delete_many(query)
+                return result.deleted_count
+            except Exception as e:
+                print(&quot;Delete failed:&quot;, e)
+                return 0
+        else:
+            return 0</code></pre></details></section><section><h2>Enhanced application modules</h2><details><summary>__init__.py</summary><pre><code>&quot;&quot;&quot;CS 499 enhancement of Joshua Kelly&#x27;s CS 340 dashboard.&quot;&quot;&quot;
+</code></pre></details><details><summary>app.py</summary><pre><code>&quot;&quot;&quot;Application factory and local entry point.&quot;&quot;&quot;
+
+import atexit
+from dash import Dash
+from .config import Settings
+from .repository import FixtureRepository, MongoRepository, DataUnavailable
+from .layout import build_layout
+from .callbacks import register_callbacks
+
+
+def create_app(settings=None, repository=None):
+    settings = settings or Settings.from_env()
+    if repository is None:
+        repository = FixtureRepository() if settings.demo else MongoRepository(settings)
+        atexit.register(repository.close)
+    app = Dash(__name__, title=&quot;Animal Rescue Dashboard&quot;)
+    app.layout = lambda: build_layout(settings.demo)
+    register_callbacks(app, repository)
+    return app
+
+
+def main():
+    try:
+        app = create_app()
+    except (ValueError, DataUnavailable) as exc:
+        raise SystemExit(str(exc)) from None
+    app.run(host=&quot;127.0.0.1&quot;, port=8050, debug=False)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></details><details><summary>callbacks.py</summary><pre><code>&quot;&quot;&quot;Thin callbacks. Browser-provided IDs are resolved against server-side data.&quot;&quot;&quot;
+
+from dash import Input, Output, State, ctx
+from .domain import clean_ids, display, matches, update_shortlist
+from .repository import DataUnavailable
+from .presentation import animal_map, chart, comparison
+
+
+def load_table(repository, category):
+    try:
+        rows = repository.read(category)
+        return rows, (
+            f&quot;{len(rows)} animals loaded.&quot;
+            if rows
+            else &quot;No animals match this rescue category.&quot;
+        )
+    except (DataUnavailable, ValueError) as exc:
+        return [], str(exc)
+
+
+def process_shortlist(
+    repository, action, stored, selected, visible, category, remove_id
+):
+    if action == &quot;clear&quot;:
+        return [], &quot;Shortlist cleared.&quot;, comparison([], {}), []
+    try:
+        records = {r[&quot;id&quot;]: r for r in repository.read(&quot;all&quot;)}
+        # The collection is the permitted record scope in this local, read-only app.
+        visible = {
+            r.get(&quot;id&quot;)
+            for r in (visible or [])
+            if isinstance(r, dict) and isinstance(r.get(&quot;id&quot;), str)
+        }
+        eligible = {
+            k for k, r in records.items() if k in visible and matches(r, category)
+        }
+        candidate = (
+            selected[0] if isinstance(selected, list) and len(selected) == 1 else None
+        )
+        ids, message = update_shortlist(
+            action,
+            stored,
+            remove_id if action == &quot;remove&quot; else candidate,
+            records,
+            eligible,
+        )
+        options = [
+            {
+                &quot;label&quot;: f&quot;{display(records[k].get(&#x27;name&#x27;))} ({display(records[k].get(&#x27;animal_id&#x27;))})&quot;,
+                &quot;value&quot;: k,
+            }
+            for k in ids
+        ]
+        return ids, message, comparison(ids, records), options
+    except (DataUnavailable, ValueError) as exc:
+        # Keep IDs for recovery, but do not display stale comparison attributes.
+        ids = clean_ids(stored)
+        if action == &quot;remove&quot; and remove_id in ids:
+            ids.remove(remove_id)
+        return (
+            ids,
+            str(exc),
+            &quot;Comparison unavailable until data can be reloaded.&quot;,
+            [{&quot;label&quot;: k, &quot;value&quot;: k} for k in ids],
+        )
+
+
+def register_callbacks(app, repository):
+    @app.callback(
+        Output(&quot;animals&quot;, &quot;data&quot;),
+        Output(&quot;data-status&quot;, &quot;children&quot;),
+        Output(&quot;animals&quot;, &quot;selected_rows&quot;),
+        Output(&quot;animals&quot;, &quot;selected_row_ids&quot;),
+        Output(&quot;animals&quot;, &quot;page_current&quot;),
+        Output(&quot;animals&quot;, &quot;filter_query&quot;),
+        Output(&quot;animals&quot;, &quot;sort_by&quot;),
+        Input(&quot;rescue&quot;, &quot;value&quot;),
+        Input(&quot;reload&quot;, &quot;n_clicks&quot;),
+    )
+    def refresh(category, _):
+        rows, message = load_table(repository, category)
+        return rows, message, [], [], 0, &quot;&quot;, []
+
+    @app.callback(
+        Output(&quot;breed-chart&quot;, &quot;figure&quot;),
+        Output(&quot;animal-map&quot;, &quot;children&quot;),
+        Input(&quot;animals&quot;, &quot;derived_virtual_data&quot;),
+        Input(&quot;animals&quot;, &quot;selected_row_ids&quot;),
+        State(&quot;animals&quot;, &quot;data&quot;),
+    )
+    def visuals(visible, selected, data):
+        rows = data if visible is None else visible
+        selected_id = selected[0] if selected and len(selected) == 1 else None
+        return chart(rows or []), animal_map(rows or [], selected_id)
+
+    @app.callback(
+        Output(&quot;animals&quot;, &quot;style_data_conditional&quot;),
+        Input(&quot;animals&quot;, &quot;selected_columns&quot;),
+    )
+    def highlight(columns):
+        return [
+            {&quot;if&quot;: {&quot;column_id&quot;: key}, &quot;backgroundColor&quot;: &quot;#D2F3FF&quot;}
+            for key in (columns or [])
+        ]
+
+    @app.callback(
+        Output(&quot;shortlist&quot;, &quot;data&quot;),
+        Output(&quot;shortlist-status&quot;, &quot;children&quot;),
+        Output(&quot;comparison&quot;, &quot;children&quot;),
+        Output(&quot;remove-id&quot;, &quot;options&quot;),
+        Output(&quot;remove-id&quot;, &quot;value&quot;),
+        Input(&quot;add&quot;, &quot;n_clicks&quot;),
+        Input(&quot;remove&quot;, &quot;n_clicks&quot;),
+        Input(&quot;clear&quot;, &quot;n_clicks&quot;),
+        Input(&quot;animals&quot;, &quot;data&quot;),
+        State(&quot;shortlist&quot;, &quot;data&quot;),
+        State(&quot;animals&quot;, &quot;selected_row_ids&quot;),
+        State(&quot;animals&quot;, &quot;derived_virtual_data&quot;),
+        State(&quot;rescue&quot;, &quot;value&quot;),
+        State(&quot;remove-id&quot;, &quot;value&quot;),
+    )
+    def shortlist(
+        _add, _remove, _clear, data, stored, selected, visible, category, remove_id
+    ):
+        action = (
+            ctx.triggered_id
+            if ctx.triggered_id in (&quot;add&quot;, &quot;remove&quot;, &quot;clear&quot;)
+            else &quot;refresh&quot;
+        )
+        result = process_shortlist(
+            repository,
+            action,
+            stored,
+            selected,
+            data if visible is None else visible,
+            category,
+            remove_id,
+        )
+        return (*result, None)
+</code></pre></details><details><summary>config.py</summary><pre><code>&quot;&quot;&quot;Environment configuration without embedded credentials.&quot;&quot;&quot;
+
+import os
+import re
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Settings:
+    mongo_uri: str = field(default=&quot;&quot;, repr=False)
+    database: str = &quot;aac&quot;
+    collection: str = &quot;animals&quot;
+    timeout_ms: int = 3000
+    demo: bool = False
+
+    @classmethod
+    def from_env(cls):
+        mode = os.getenv(&quot;RESCUE_DEMO&quot;, &quot;0&quot;)
+        if mode not in (&quot;0&quot;, &quot;1&quot;):
+            raise ValueError(&quot;RESCUE_DEMO must be 0 or 1.&quot;)
+        uri = os.getenv(&quot;MONGODB_URI&quot;, &quot;&quot;)
+        if mode == &quot;0&quot; and not uri.startswith((&quot;mongodb://&quot;, &quot;mongodb+srv://&quot;)):
+            raise ValueError(&quot;Set MONGODB_URI or use RESCUE_DEMO=1 for synthetic data.&quot;)
+        database = os.getenv(&quot;MONGODB_DATABASE&quot;, &quot;aac&quot;)
+        collection = os.getenv(&quot;MONGODB_COLLECTION&quot;, &quot;animals&quot;)
+        if not all(
+            re.fullmatch(r&quot;[A-Za-z0-9_-]{1,64}&quot;, s) for s in (database, collection)
+        ):
+            raise ValueError(
+                &quot;Database and collection names must use letters, numbers, underscores, or hyphens.&quot;
+            )
+        try:
+            timeout = int(os.getenv(&quot;MONGODB_TIMEOUT_MS&quot;, &quot;3000&quot;))
+            if not 100 &lt;= timeout &lt;= 30000:
+                raise ValueError
+        except ValueError:
+            raise ValueError(
+                &quot;MONGODB_TIMEOUT_MS must be between 100 and 30000.&quot;
+            ) from None
+        return cls(uri, database, collection, timeout, mode == &quot;1&quot;)
+</code></pre></details><details><summary>domain.py</summary><pre><code>&quot;&quot;&quot;Rescue criteria and comparison rules, independent of Dash and MongoDB.&quot;&quot;&quot;
+
+import math
+import re
+from collections import Counter
+from datetime import date, datetime
+
+FIELDS = {
+    &quot;animal_id&quot;: &quot;Animal ID&quot;,
+    &quot;name&quot;: &quot;Name&quot;,
+    &quot;animal_type&quot;: &quot;Animal type&quot;,
+    &quot;breed&quot;: &quot;Breed&quot;,
+    &quot;age_upon_outcome_in_weeks&quot;: &quot;Age in weeks&quot;,
+    &quot;sex_upon_outcome&quot;: &quot;Sex&quot;,
+    &quot;color&quot;: &quot;Color&quot;,
+    &quot;outcome_type&quot;: &quot;Outcome&quot;,
+    &quot;date_of_birth&quot;: &quot;Date of birth&quot;,
+    &quot;location_lat&quot;: &quot;Latitude&quot;,
+    &quot;location_long&quot;: &quot;Longitude&quot;,
+}
+PRESETS = {
+    &quot;water&quot;: (
+        [&quot;Labrador Retriever&quot;, &quot;Chesapeake Bay Retriever&quot;, &quot;Newfoundland&quot;],
+        &quot;Intact Female&quot;,
+        26,
+        156,
+    ),
+    &quot;mountain&quot;: (
+        [
+            &quot;German Shepherd&quot;,
+            &quot;Alaskan Malamute&quot;,
+            &quot;Old English Sheepdog&quot;,
+            &quot;Siberian Husky&quot;,
+            &quot;Rottweiler&quot;,
+        ],
+        &quot;Intact Male&quot;,
+        26,
+        156,
+    ),
+    &quot;disaster&quot;: (
+        [
+            &quot;Doberman Pinscher&quot;,
+            &quot;German Shepherd&quot;,
+            &quot;Golden Retriever&quot;,
+            &quot;Bloodhound&quot;,
+            &quot;Rottweiler&quot;,
+        ],
+        &quot;Intact Male&quot;,
+        20,
+        300,
+    ),
+}
+MAX_SHORTLIST = 20
+
+
+def rescue_query(category):
+    if category in (&quot;all&quot;, &quot;reset&quot;):
+        return {}
+    if not isinstance(category, str) or category not in PRESETS:
+        raise ValueError(&quot;Choose a listed rescue category.&quot;)
+    breeds, sex, low, high = PRESETS[category]
+    return {
+        &quot;animal_type&quot;: &quot;Dog&quot;,
+        &quot;breed&quot;: {&quot;$regex&quot;: &quot;|&quot;.join(map(re.escape, breeds)), &quot;$options&quot;: &quot;i&quot;},
+        &quot;sex_upon_outcome&quot;: sex,
+        &quot;age_upon_outcome_in_weeks&quot;: {&quot;$gte&quot;: low, &quot;$lte&quot;: high},
+    }
+
+
+def matches(record, category):
+    query = rescue_query(category)
+    if not query:
+        return True
+    age = record.get(&quot;age_upon_outcome_in_weeks&quot;)
+    return (
+        record.get(&quot;animal_type&quot;) == &quot;Dog&quot;
+        and record.get(&quot;sex_upon_outcome&quot;) == query[&quot;sex_upon_outcome&quot;]
+        and isinstance(age, (int, float))
+        and not isinstance(age, bool)
+        and query[&quot;age_upon_outcome_in_weeks&quot;][&quot;$gte&quot;]
+        &lt;= age
+        &lt;= query[&quot;age_upon_outcome_in_weeks&quot;][&quot;$lte&quot;]
+        and isinstance(record.get(&quot;breed&quot;), str)
+        and re.search(query[&quot;breed&quot;][&quot;$regex&quot;], record[&quot;breed&quot;], re.I) is not None
+    )
+
+
+def scalar(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def display(value):
+    value = scalar(value)
+    return &quot;Unknown&quot; if value is None else str(value)
+
+
+def valid_id(value):
+    return (
+        isinstance(value, str)
+        and re.fullmatch(
+            r&quot;(?:oid:[0-9a-f]{24}|str:[A-Za-z0-9_-]{1,100}|int:-?[0-9]{1,20})&quot;, value
+        )
+        is not None
+    )
+
+
+def clean_ids(value):
+    if not isinstance(value, list):
+        return []
+    return list(dict.fromkeys(x for x in value[:100] if valid_id(x)))[:MAX_SHORTLIST]
+
+
+def update_shortlist(action, stored, selected, available, visible_ids=None):
+    &quot;&quot;&quot;Resolve browser IDs against trusted records. Never trust browser attributes.&quot;&quot;&quot;
+    ids = [x for x in clean_ids(stored) if x in available]
+    if action == &quot;clear&quot;:
+        return [], &quot;Shortlist cleared.&quot;
+    if action == &quot;remove&quot;:
+        if not valid_id(selected) or selected not in ids:
+            return ids, &quot;Choose an animal currently in the shortlist.&quot;
+        return [x for x in ids if x != selected], &quot;Animal removed.&quot;
+    if action == &quot;add&quot;:
+        if (
+            not valid_id(selected)
+            or selected not in available
+            or (visible_ids is not None and selected not in visible_ids)
+        ):
+            return ids, &quot;Select a current visible animal before adding it.&quot;
+        if selected in ids:
+            return ids, &quot;This animal is already in the shortlist.&quot;
+        if len(ids) &gt;= MAX_SHORTLIST:
+            return (
+                ids,
+                f&quot;The shortlist holds {MAX_SHORTLIST} animals. Remove one first.&quot;,
+            )
+        return ids + [selected], &quot;Animal added.&quot;
+    return ids, (
+        &quot;Unavailable or invalid entries were removed.&quot; if ids != stored else &quot;&quot;
+    )
+
+
+def breed_counts(rows):
+    return dict(sorted(Counter(display(r.get(&quot;breed&quot;)) for r in rows).items()))
+
+
+def coordinates(record):
+    try:
+        lat, lon = record.get(&quot;location_lat&quot;), record.get(&quot;location_long&quot;)
+        if isinstance(lat, bool) or isinstance(lon, bool):
+            return None
+        lat, lon = float(lat), float(lon)
+        return (
+            [lat, lon]
+            if math.isfinite(lat)
+            and math.isfinite(lon)
+            and -90 &lt;= lat &lt;= 90
+            and -180 &lt;= lon &lt;= 180
+            else None
+        )
+    except (TypeError, ValueError):
+        return None
+</code></pre></details><details><summary>layout.py</summary><pre><code>from dash import dcc, html, dash_table
+from .domain import FIELDS
+
+
+def build_layout(demo):
+    return html.Main(
+        [
+            html.H1(&quot;Joshua Kelly | Animal Rescue Dashboard&quot;),
+            html.P(&quot;Grazioso Salvare rescue candidate selection and comparison&quot;),
+            html.P(
+                (
+                    &quot;DEMO MODE: synthetic test animals, not live shelter records.&quot;
+                    if demo
+                    else &quot;MongoDB mode: configured shelter collection.&quot;
+                ),
+                id=&quot;data-mode&quot;,
+            ),
+            dcc.Store(id=&quot;shortlist&quot;, storage_type=&quot;session&quot;, data=[]),
+            dcc.RadioItems(
+                id=&quot;rescue&quot;,
+                value=&quot;all&quot;,
+                options=[
+                    {&quot;label&quot;: label, &quot;value&quot;: key}
+                    for key, label in [
+                        (&quot;all&quot;, &quot;All&quot;),
+                        (&quot;water&quot;, &quot;Water Rescue&quot;),
+                        (&quot;mountain&quot;, &quot;Mountain or Wilderness Rescue&quot;),
+                        (&quot;disaster&quot;, &quot;Disaster or Individual Tracking&quot;),
+                        (&quot;reset&quot;, &quot;Reset&quot;),
+                    ]
+                ],
+                inline=True,
+            ),
+            html.Button(&quot;Reload data&quot;, id=&quot;reload&quot;, n_clicks=0),
+            html.P(id=&quot;data-status&quot;, role=&quot;status&quot;),
+            dash_table.DataTable(
+                id=&quot;animals&quot;,
+                data=[],
+                columns=[
+                    {
+                        &quot;name&quot;: label,
+                        &quot;id&quot;: key,
+                        &quot;selectable&quot;: True,
+                        &quot;type&quot;: (
+                            &quot;numeric&quot;
+                            if key
+                            in (
+                                &quot;age_upon_outcome_in_weeks&quot;,
+                                &quot;location_lat&quot;,
+                                &quot;location_long&quot;,
+                            )
+                            else &quot;text&quot;
+                        ),
+                    }
+                    for key, label in FIELDS.items()
+                ],
+                row_selectable=&quot;single&quot;,
+                column_selectable=&quot;multi&quot;,
+                selected_rows=[],
+                selected_row_ids=[],
+                selected_columns=[],
+                page_size=10,
+                page_current=0,
+                sort_action=&quot;native&quot;,
+                filter_action=&quot;native&quot;,
+                sort_by=[],
+                filter_query=&quot;&quot;,
+                style_table={&quot;overflowX&quot;: &quot;auto&quot;},
+                style_cell={
+                    &quot;textAlign&quot;: &quot;left&quot;,
+                    &quot;minWidth&quot;: &quot;110px&quot;,
+                    &quot;maxWidth&quot;: &quot;220px&quot;,
+                    &quot;whiteSpace&quot;: &quot;normal&quot;,
+                },
+            ),
+            html.Button(&quot;Add to comparison&quot;, id=&quot;add&quot;, n_clicks=0),
+            html.H2(&quot;Comparison shortlist&quot;),
+            html.P(
+                &quot;Animals remain in your shortlist when filters change. Up to 20 animals per browser session.&quot;
+            ),
+            html.Div(id=&quot;comparison&quot;, style={&quot;overflowX&quot;: &quot;auto&quot;}),
+            dcc.Dropdown(
+                id=&quot;remove-id&quot;,
+                options=[],
+                placeholder=&quot;Choose an animal to remove&quot;,
+                style={&quot;maxWidth&quot;: &quot;550px&quot;},
+            ),
+            html.Button(&quot;Remove selected animal&quot;, id=&quot;remove&quot;, n_clicks=0),
+            html.Button(&quot;Clear shortlist&quot;, id=&quot;clear&quot;, n_clicks=0),
+            html.P(id=&quot;shortlist-status&quot;, role=&quot;status&quot;),
+            dcc.Graph(id=&quot;breed-chart&quot;),
+            html.H2(&quot;Selected animal location&quot;),
+            html.Div(id=&quot;animal-map&quot;),
+        ],
+        style={&quot;fontFamily&quot;: &quot;Arial, sans-serif&quot;, &quot;margin&quot;: &quot;24px&quot;},
+    )
+</code></pre></details><details><summary>presentation.py</summary><pre><code>&quot;&quot;&quot;Dashboard components built from validated animal records.&quot;&quot;&quot;
+
+from dash import dcc, html
+import dash_leaflet as dl
+from .domain import FIELDS, breed_counts, coordinates, display
+
+
+def chart(rows):
+    counts = breed_counts(rows)
+    figure = {
+        &quot;data&quot;: (
+            [{&quot;type&quot;: &quot;pie&quot;, &quot;labels&quot;: list(counts), &quot;values&quot;: list(counts.values())}]
+            if counts
+            else []
+        ),
+        &quot;layout&quot;: {&quot;title&quot;: {&quot;text&quot;: &quot;Breed distribution&quot;}, &quot;height&quot;: 350},
+    }
+    if not counts:
+        figure[&quot;layout&quot;][&quot;annotations&quot;] = [
+            {&quot;text&quot;: &quot;No animals match the current filters.&quot;, &quot;showarrow&quot;: False}
+        ]
+    return figure
+
+
+def animal_map(rows, selected):
+    if not rows:
+        return html.P(&quot;No animals to map.&quot;)
+    row = next((r for r in rows if r[&quot;id&quot;] == selected), None)
+    if row is None:
+        return html.P(&quot;Select a visible animal to display its location.&quot;)
+    position = coordinates(row)
+    if position is None:
+        return html.P(&quot;Location unavailable for the selected animal.&quot;)
+    return dl.Map(
+        center=position,
+        zoom=11,
+        style={&quot;height&quot;: &quot;350px&quot;, &quot;width&quot;: &quot;100%&quot;},
+        children=[
+            dl.TileLayer(),
+            dl.Marker(
+                position=position,
+                children=[
+                    dl.Tooltip(display(row.get(&quot;name&quot;))),
+                    dl.Popup(
+                        f&quot;{display(row.get(&#x27;name&#x27;))}: {display(row.get(&#x27;breed&#x27;))}&quot;
+                    ),
+                ],
+            ),
+        ],
+    )
+
+
+def comparison(ids, records):
+    if not ids:
+        return html.P(&quot;Select an animal in the table, then click Add to comparison.&quot;)
+    fields = [k for k in FIELDS if not k.startswith(&quot;location_&quot;)]
+    return html.Table(
+        [
+            html.Thead(
+                html.Tr(
+                    [html.Th(&quot;Attribute&quot;)]
+                    + [
+                        html.Th(
+                            f&quot;{display(records[k].get(&#x27;name&#x27;))} ({display(records[k].get(&#x27;animal_id&#x27;))})&quot;
+                        )
+                        for k in ids
+                    ]
+                )
+            ),
+            html.Tbody(
+                [
+                    html.Tr(
+                        [html.Th(FIELDS[f])]
+                        + [html.Td(display(records[k].get(f))) for k in ids]
+                    )
+                    for f in fields
+                ]
+            ),
+        ],
+        style={&quot;borderCollapse&quot;: &quot;collapse&quot;, &quot;width&quot;: &quot;100%&quot;},
+    )
+</code></pre></details><details><summary>repository.py</summary><pre><code>&quot;&quot;&quot;Read-only access to the configured collection and explicit fixture mode.&quot;&quot;&quot;
+
+import json
+from pathlib import Path
+from bson import ObjectId
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+from .domain import FIELDS, matches, rescue_query, scalar, valid_id
+
+
+class DataUnavailable(RuntimeError):
+    pass
+
+
+def normalize(documents):
+    records = []
+    seen = set()
+    for doc in documents:
+        raw = doc.get(&quot;_id&quot;)
+        if isinstance(raw, ObjectId):
+            key = &quot;oid:&quot; + str(raw)
+        elif isinstance(raw, str):
+            key = &quot;str:&quot; + raw
+        elif isinstance(raw, int) and not isinstance(raw, bool):
+            key = &quot;int:&quot; + str(raw)
+        else:
+            raise DataUnavailable(
+                &quot;A record has a missing or unsupported database ID. Correct the data and reload.&quot;
+            )
+        if not valid_id(key) or key in seen:
+            raise DataUnavailable(
+                &quot;Records contain invalid or duplicate database IDs. Correct the data and reload.&quot;
+            )
+        seen.add(key)
+        records.append({&quot;id&quot;: key, **{k: scalar(doc.get(k)) for k in FIELDS}})
+    return records
+
+
+class MongoRepository:
+    def __init__(self, settings, client_factory=MongoClient):
+        self.client = None
+        try:
+            self.client = client_factory(
+                settings.mongo_uri,
+                serverSelectionTimeoutMS=settings.timeout_ms,
+                connectTimeoutMS=settings.timeout_ms,
+                socketTimeoutMS=settings.timeout_ms,
+            )
+            self.collection = self.client[settings.database][settings.collection]
+        except (PyMongoError, ValueError, TypeError):
+            self.close()
+            raise DataUnavailable(
+                &quot;Database configuration is invalid. Check the connection settings.&quot;
+            ) from None
+
+    def read(self, category=&quot;all&quot;):
+        query = rescue_query(category)
+        try:
+            return normalize(list(self.collection.find(query)))
+        except PyMongoError:
+            raise DataUnavailable(
+                &quot;Database unavailable. Check the connection and read permission, then click Reload data.&quot;
+            ) from None
+
+    def close(self):
+        if self.client is not None:
+            self.client.close()
+
+
+class FixtureRepository:
+    &quot;&quot;&quot;Synthetic examples only. Never a silent fallback for a failed database.&quot;&quot;&quot;
+
+    def __init__(self, records=None):
+        if records is None:
+            records = json.loads(
+                (
+                    Path(__file__).parent.parent / &quot;data&quot; / &quot;demo_animals.json&quot;
+                ).read_text()
+            )
+        self.records = records
+
+    def read(self, category=&quot;all&quot;):
+        rescue_query(category)
+        return normalize([r for r in self.records if matches(r, category)])
+
+    def close(self):
+        pass
+</code></pre></details></section><section><h2>Repository and complete download</h2><p><a href="https://github.com/joshuamkelly/joshuamkelly.github.io/tree/main/artifacts/enhancement-one">Browse the full artifact on GitHub</a>, including the tests and synthetic fixture.</p><p><a href="downloads/Joshua_Kelly_Enhancement_One_Source.zip">Download the full source package</a>.</p></section></main><footer>Joshua Kelly · Computer Science · Software Engineering<br><a href="https://github.com/joshuamkelly/joshuamkelly.github.io">Portfolio repository on GitHub</a></footer></body></html>
