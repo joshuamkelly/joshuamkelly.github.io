@@ -1,0 +1,1531 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Compare the original notebook and CRUD module with the database enhancement."><title>Dashboard Source Code | Joshua Kelly</title><link rel="stylesheet" href="assets/site.css"></head>
+<body class="database"><a class="skip" href="#main">Skip to main content</a>
+<header><p class="eyebrow">Joshua Kelly · CS 499 · Enhancement Three</p><h1>Dashboard Source Code</h1><p class="lead">Compare the original notebook and CRUD module with the database enhancement.</p></header>
+<nav aria-label="Portfolio navigation"><div class="nav-inner"><a href="index.html">Portfolio home</a><a href="enhancement-one.html">Software engineering</a><a href="enhancement-two.html">Algorithms</a><a href="enhancement-three.html">Databases</a></div></nav>
+<nav aria-label="Enhancement Three navigation"><div class="nav-inner"><a href="enhancement-three.html">Project overview</a><a href="enhancement-three-narrative.html">Narrative</a><a href="enhancement-three-source.html" aria-current="page">Original and enhanced code</a><a href="enhancement-three-technical.html">Technical evidence</a></div></nav>
+<main id="main"><section class="card"><h2>Follow a table request</h2><p>Start with the original <code>read</code> method. Then compare it with <code>MongoRepository.page</code> and <code>summary</code>. The query builder supplies both methods with the same selection criteria.</p><a href="#enhanced">Jump to the enhanced Python modules</a></section>
+<section><h2>Original CS 340 coursework</h2><p>The CRUD module is unchanged. The notebook uses the previously prepared submission copy with credentials and saved outputs removed. Its code cells appear below in their original order.</p><details open><summary>CRUD_Python_Module.py</summary><pre tabindex="0" role="region" aria-label="CRUD_Python_Module.py"><code>from pymongo import MongoClient
+
+
+class AnimalShelter(object):
+    &quot;&quot;&quot;CRUD operations for Animal collection in MongoDB&quot;&quot;&quot;
+
+    def __init__(self, username, password):
+        HOST = &#x27;localhost&#x27;
+        PORT = 27017
+        DB = &#x27;aac&#x27;
+        COL = &#x27;animals&#x27;
+
+        self.client = MongoClient(
+            &#x27;mongodb://%s:%s@%s:%d/?authSource=admin&#x27; % (username, password, HOST, PORT)
+        )
+        self.database = self.client[DB]
+        self.collection = self.database[COL]
+
+    def create(self, data):
+        &quot;&quot;&quot;Insert a document into the MongoDB collection&quot;&quot;&quot;
+        if data is not None:
+            try:
+                self.collection.insert_one(data)
+                return True
+            except Exception as e:
+                print(&quot;Create failed:&quot;, e)
+                return False
+        else:
+            return False
+
+    def read(self, query):
+        &quot;&quot;&quot;Query documents from the MongoDB collection&quot;&quot;&quot;
+        if query is not None:
+            try:
+                data = self.collection.find(query)
+                return list(data)
+            except Exception as e:
+                print(&quot;Read failed:&quot;, e)
+                return []
+        else:
+            return []
+
+    def update(self, query, new_values):
+        &quot;&quot;&quot;Update document(s) in the MongoDB collection&quot;&quot;&quot;
+        if query is not None and new_values is not None:
+            try:
+                result = self.collection.update_many(query, {&quot;$set&quot;: new_values})
+                return result.modified_count
+            except Exception as e:
+                print(&quot;Update failed:&quot;, e)
+                return 0
+        else:
+            return 0
+
+    def delete(self, query):
+        &quot;&quot;&quot;Delete document(s) from the MongoDB collection&quot;&quot;&quot;
+        if query is not None:
+            try:
+                result = self.collection.delete_many(query)
+                return result.deleted_count
+            except Exception as e:
+                print(&quot;Delete failed:&quot;, e)
+                return 0
+        else:
+            return 0</code></pre></details><details><summary>Dashboard notebook · code cell 1</summary><pre tabindex="0" role="region" aria-label="Dashboard notebook · code cell 1"><code># Setup the Jupyter version of Dash
+from jupyter_dash import JupyterDash
+
+# Configure the necessary Python module imports for dashboard components
+import dash_leaflet as dl
+from dash import dcc, html
+import plotly.express as px
+from dash import dash_table
+from dash.dependencies import Input, Output
+import base64
+JupyterDash.infer_jupyter_proxy_config()
+
+# Configure OS routines
+import os
+import re
+
+# Configure the plotting routines
+import pandas as pd
+
+# Import your CRUD module
+from CRUD_Python_Module import AnimalShelter
+
+###########################
+# Data Manipulation / Model
+###########################
+username = os.environ[&quot;CS340_MONGODB_USERNAME&quot;]
+password = os.environ[&quot;CS340_MONGODB_PASSWORD&quot;]
+
+# Connect to database via CRUD Module
+db = AnimalShelter(username, password)
+
+# Read all records for initial unfiltered table
+df = pd.DataFrame.from_records(db.read({}))
+
+# Remove Mongo _id because Dash DataTable does not like ObjectId
+if &#x27;_id&#x27; in df.columns:
+    df.drop(columns=[&#x27;_id&#x27;], inplace=True)
+
+#########################
+# Dashboard Layout / View
+#########################
+app = JupyterDash(__name__)
+
+# Grazioso Salvare logo
+image_filename = &#x27;Grazioso Salvare Logo.png&#x27;
+encoded_image = base64.b64encode(open(image_filename, &#x27;rb&#x27;).read()).decode()
+
+app.layout = html.Div([
+    html.Div([
+        html.A(
+            html.Img(
+                src=&#x27;data:image/png;base64,{}&#x27;.format(encoded_image),
+                style={&#x27;height&#x27;: &#x27;120px&#x27;}
+            ),
+            href=&#x27;https://www.snhu.edu&#x27;,
+            target=&#x27;_blank&#x27;
+        ),
+        html.H1(&#x27;Joshua Kelly - SNHU CS-340 Dashboard&#x27;)
+    ], style={&#x27;textAlign&#x27;: &#x27;center&#x27;}),
+
+    html.Hr(),
+
+    html.Div([
+        dcc.RadioItems(
+            id=&#x27;filter-type&#x27;,
+            options=[
+                {&#x27;label&#x27;: &#x27;All&#x27;, &#x27;value&#x27;: &#x27;all&#x27;},
+                {&#x27;label&#x27;: &#x27;Water Rescue&#x27;, &#x27;value&#x27;: &#x27;water&#x27;},
+                {&#x27;label&#x27;: &#x27;Mountain or Wilderness Rescue&#x27;, &#x27;value&#x27;: &#x27;mountain&#x27;},
+                {&#x27;label&#x27;: &#x27;Disaster or Individual Tracking&#x27;, &#x27;value&#x27;: &#x27;disaster&#x27;},
+                {&#x27;label&#x27;: &#x27;Reset&#x27;, &#x27;value&#x27;: &#x27;reset&#x27;}
+            ],
+            value=&#x27;all&#x27;,
+            labelStyle={&#x27;display&#x27;: &#x27;inline-block&#x27;, &#x27;margin-right&#x27;: &#x27;20px&#x27;}
+        )
+    ], style={&#x27;margin-bottom&#x27;: &#x27;20px&#x27;}),
+
+    html.Hr(),
+
+    dash_table.DataTable(
+        id=&#x27;datatable-id&#x27;,
+        columns=[{&quot;name&quot;: i, &quot;id&quot;: i, &quot;deletable&quot;: False, &quot;selectable&quot;: True} for i in df.columns],
+        data=df.to_dict(&#x27;records&#x27;),
+        page_size=10,
+        sort_action=&#x27;native&#x27;,
+        filter_action=&#x27;native&#x27;,
+        row_selectable=&#x27;single&#x27;,
+        selected_rows=[0],
+        style_table={&#x27;overflowX&#x27;: &#x27;auto&#x27;},
+        style_cell={
+            &#x27;textAlign&#x27;: &#x27;left&#x27;,
+            &#x27;minWidth&#x27;: &#x27;120px&#x27;,
+            &#x27;width&#x27;: &#x27;120px&#x27;,
+            &#x27;maxWidth&#x27;: &#x27;180px&#x27;
+        }
+    ),
+
+    html.Br(),
+    html.Hr(),
+
+    html.Div(
+        className=&#x27;row&#x27;,
+        style={&#x27;display&#x27;: &#x27;flex&#x27;},
+        children=[
+            html.Div(
+                id=&#x27;graph-id&#x27;,
+                className=&#x27;col s12 m6&#x27;,
+            ),
+            html.Div(
+                id=&#x27;map-id&#x27;,
+                className=&#x27;col s12 m6&#x27;,
+            )
+        ]
+    )
+])
+
+#############################################
+# Interaction Between Components / Controller
+#############################################
+
+def breed_regex_query(breeds):
+    return {&#x27;$regex&#x27;: &#x27;|&#x27;.join([re.escape(b) for b in breeds]), &#x27;$options&#x27;: &#x27;i&#x27;}
+
+@app.callback(
+    Output(&#x27;datatable-id&#x27;, &#x27;data&#x27;),
+    [Input(&#x27;filter-type&#x27;, &#x27;value&#x27;)]
+)
+def update_dashboard(filter_type):
+
+    if filter_type == &#x27;water&#x27;:
+        query = {
+            &#x27;animal_type&#x27;: &#x27;Dog&#x27;,
+            &#x27;breed&#x27;: breed_regex_query([
+                &#x27;Labrador Retriever&#x27;,
+                &#x27;Chesapeake Bay Retriever&#x27;,
+                &#x27;Newfoundland&#x27;
+            ]),
+            &#x27;sex_upon_outcome&#x27;: &#x27;Intact Female&#x27;,
+            &#x27;age_upon_outcome_in_weeks&#x27;: {&#x27;$gte&#x27;: 26, &#x27;$lte&#x27;: 156}
+        }
+
+    elif filter_type == &#x27;mountain&#x27;:
+        query = {
+            &#x27;animal_type&#x27;: &#x27;Dog&#x27;,
+            &#x27;breed&#x27;: breed_regex_query([
+                &#x27;German Shepherd&#x27;,
+                &#x27;Alaskan Malamute&#x27;,
+                &#x27;Old English Sheepdog&#x27;,
+                &#x27;Siberian Husky&#x27;,
+                &#x27;Rottweiler&#x27;
+            ]),
+            &#x27;sex_upon_outcome&#x27;: &#x27;Intact Male&#x27;,
+            &#x27;age_upon_outcome_in_weeks&#x27;: {&#x27;$gte&#x27;: 26, &#x27;$lte&#x27;: 156}
+        }
+
+    elif filter_type == &#x27;disaster&#x27;:
+        query = {
+            &#x27;animal_type&#x27;: &#x27;Dog&#x27;,
+            &#x27;breed&#x27;: breed_regex_query([
+                &#x27;Doberman Pinscher&#x27;,
+                &#x27;German Shepherd&#x27;,
+                &#x27;Golden Retriever&#x27;,
+                &#x27;Bloodhound&#x27;,
+                &#x27;Rottweiler&#x27;
+            ]),
+            &#x27;sex_upon_outcome&#x27;: &#x27;Intact Male&#x27;,
+            &#x27;age_upon_outcome_in_weeks&#x27;: {&#x27;$gte&#x27;: 20, &#x27;$lte&#x27;: 300}
+        }
+
+    else:
+        query = {}
+
+    dff = pd.DataFrame.from_records(db.read(query))
+
+    if dff.empty:
+        return []
+
+    if &#x27;_id&#x27; in dff.columns:
+        dff.drop(columns=[&#x27;_id&#x27;], inplace=True)
+
+    return dff.to_dict(&#x27;records&#x27;)
+
+
+@app.callback(
+    Output(&#x27;graph-id&#x27;, &#x27;children&#x27;),
+    [Input(&#x27;datatable-id&#x27;, &#x27;derived_virtual_data&#x27;)]
+)
+def update_graphs(viewData):
+    if viewData is None or len(viewData) == 0:
+        return []
+
+    dff = pd.DataFrame.from_dict(viewData)
+
+    fig = px.pie(
+        dff,
+        names=&#x27;breed&#x27;,
+        title=&#x27;Breed Distribution&#x27;
+    )
+
+    return [dcc.Graph(figure=fig)]
+
+
+@app.callback(
+    Output(&#x27;datatable-id&#x27;, &#x27;style_data_conditional&#x27;),
+    [Input(&#x27;datatable-id&#x27;, &#x27;selected_columns&#x27;)]
+)
+def update_styles(selected_columns):
+    if selected_columns is None:
+        return []
+
+    return [{
+        &#x27;if&#x27;: {&#x27;column_id&#x27;: i},
+        &#x27;background_color&#x27;: &#x27;#D2F3FF&#x27;
+    } for i in selected_columns]
+
+
+@app.callback(
+    Output(&#x27;map-id&#x27;, &#x27;children&#x27;),
+    [Input(&#x27;datatable-id&#x27;, &#x27;derived_virtual_data&#x27;),
+     Input(&#x27;datatable-id&#x27;, &#x27;derived_virtual_selected_rows&#x27;)]
+)
+def update_map(viewData, index):
+    if viewData is None or len(viewData) == 0:
+        return []
+
+    dff = pd.DataFrame.from_dict(viewData)
+
+    if index is None or len(index) == 0:
+        row = 0
+    else:
+        row = index[0]
+
+    return [
+        dl.Map(
+            style={&#x27;width&#x27;: &#x27;1000px&#x27;, &#x27;height&#x27;: &#x27;500px&#x27;},
+            center=[30.75, -97.48],
+            zoom=10,
+            children=[
+                dl.TileLayer(id=&#x27;base-layer-id&#x27;),
+                dl.Marker(
+                    position=[dff.loc[row, &#x27;location_lat&#x27;], dff.loc[row, &#x27;location_long&#x27;]],
+                    children=[
+                        dl.Tooltip(str(dff.loc[row, &#x27;breed&#x27;])),
+                        dl.Popup([
+                            html.H1(&#x27;Animal Name&#x27;),
+                            html.P(str(dff.loc[row, &#x27;name&#x27;]))
+                        ])
+                    ]
+                )
+            ]
+        )
+    ]
+
+# Run app
+app.run_server()</code></pre></details></section><section id="enhanced"><h2>Enhanced dashboard</h2><p>The application reads data through a repository. Separate tools manage the candidate index and isolated tests. The original write methods remain in the archived CRUD module.</p><details open><summary>repository.py</summary><pre tabindex="0" role="region" aria-label="repository.py"><code>&quot;&quot;&quot;CS 499 Enhancement Three, Joshua Kelly, 2026-11-28, version 3.0.
+
+Bounded read-only repository. Index/schema administration belongs to separate
+operator tools, never to application startup or browser callbacks.
+&quot;&quot;&quot;
+
+import json
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from bson import ObjectId
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+from .domain import FIELDS, matches, rescue_query, scalar, valid_id
+from .queries import (PageRequest, InvalidRequest, PROJECTION, breed_pipeline,
+                      decode_ids, filter_terms, OPERATORS)
+
+
+class DataUnavailable(RuntimeError):
+    pass
+
+
+def normalize(documents):
+    records = []
+    seen = set()
+    for doc in documents:
+        raw = doc.get(&quot;_id&quot;)
+        if isinstance(raw, ObjectId):
+            key = &quot;oid:&quot; + str(raw)
+        elif isinstance(raw, str):
+            key = &quot;str:&quot; + raw
+        elif isinstance(raw, int) and not isinstance(raw, bool):
+            key = &quot;int:&quot; + str(raw)
+        else:
+            raise DataUnavailable(
+                &quot;A record has a missing or unsupported database ID. Correct the data and reload.&quot;
+            )
+        if not valid_id(key) or key in seen:
+            raise DataUnavailable(
+                &quot;Records contain invalid or duplicate database IDs. Correct the data and reload.&quot;
+            )
+        seen.add(key)
+        records.append({&quot;id&quot;: key, **{k: scalar(doc.get(k)) for k in FIELDS}})
+    return records
+
+
+@dataclass(frozen=True)
+class PageResult:
+    rows: list
+    total: int
+    page: int
+    size: int
+
+    @property
+    def page_count(self):
+        return math.ceil(self.total / self.size)
+
+
+class MongoRepository:
+    def __init__(self, settings, client_factory=MongoClient):
+        self.client = None
+        self.max_time_ms = settings.timeout_ms
+        try:
+            settings.validate()
+            self.client = client_factory(
+                settings.mongo_uri, serverSelectionTimeoutMS=settings.timeout_ms,
+                connectTimeoutMS=settings.timeout_ms, socketTimeoutMS=settings.timeout_ms,
+                appname=&quot;CS499-RescueDashboard&quot;, maxPoolSize=10,
+            )
+            self.collection = self.client[settings.database][settings.collection]
+        except (PyMongoError, ValueError, TypeError):
+            self.close()
+            raise DataUnavailable(&quot;Database configuration is invalid. Check connection settings.&quot;) from None
+
+    def page(self, request):
+        if not isinstance(request, PageRequest):
+            raise InvalidRequest(&quot;A validated page request is required.&quot;)
+        try:
+            cursor = (self.collection.find(request.query, PROJECTION)
+                      .sort(request.sort).skip(request.offset).limit(request.size)
+                      .max_time_ms(self.max_time_ms))
+            with cursor:
+                rows = normalize(list(cursor))
+            total = self.collection.count_documents(request.query, maxTimeMS=self.max_time_ms)
+            return PageResult(rows, total, request.page, request.size)
+        except PyMongoError:
+            raise DataUnavailable(&quot;Database unavailable. Check connection and read permission, then Reload data.&quot;) from None
+
+    def summary(self, request):
+        if not isinstance(request, PageRequest):
+            raise InvalidRequest(&quot;A validated page request is required.&quot;)
+        try:
+            with self.collection.aggregate(breed_pipeline(request.query),
+                                           maxTimeMS=self.max_time_ms, allowDiskUse=False) as cursor:
+                return {row[&quot;_id&quot;]: row[&quot;count&quot;] for row in cursor}
+        except PyMongoError:
+            raise DataUnavailable(&quot;Database unavailable. Breed counts could not be retrieved.&quot;) from None
+
+    def by_ids(self, ids):
+        values = decode_ids(ids)
+        if not values:
+            return []
+        try:
+            with (self.collection.find({&quot;_id&quot;: {&quot;$in&quot;: values}}, PROJECTION)
+                  .limit(len(values)).max_time_ms(self.max_time_ms)) as cursor:
+                return normalize(list(cursor))
+        except PyMongoError:
+            raise DataUnavailable(&quot;Database unavailable. Comparison records could not be retrieved.&quot;) from None
+
+    def close(self):
+        if self.client is not None:
+            self.client.close()
+
+
+def fixture_matches(record, request):
+    &quot;&quot;&quot;Small controlled-data evaluator; never a MongoDB performance simulator.&quot;&quot;&quot;
+    if not matches(record, request.category):
+        return False
+    for field, op, value in filter_terms(request.filters):
+        actual = record.get(field)
+        if isinstance(value, float):
+            if type(actual) not in (int, float) or not math.isfinite(actual):
+                return False
+        elif not isinstance(actual, str):
+            return False
+        if op == &quot;contains&quot;:
+            passed = value.casefold() in actual.casefold()
+        else:
+            operator = OPERATORS[op]
+            passed = {&quot;$eq&quot;: lambda: actual == value, &quot;$ne&quot;: lambda: actual != value,
+                      &quot;$gt&quot;: lambda: actual &gt; value, &quot;$gte&quot;: lambda: actual &gt;= value,
+                      &quot;$lt&quot;: lambda: actual &lt; value, &quot;$lte&quot;: lambda: actual &lt;= value}[operator]()
+        if not passed:
+            return False
+    return True
+
+
+def fixture_sort_key(value):
+    # Scalar subset of BSON&#x27;s ordering for explicit synthetic fixtures only.
+    if value is None:
+        return (0, &quot;&quot;)
+    if type(value) in (int, float):
+        return (1, value)
+    if isinstance(value, str):
+        return (2, value)
+    if isinstance(value, ObjectId):
+        return (3, str(value))
+    raise DataUnavailable(&quot;Fixture sort values must be scalar.&quot;)
+
+
+class FixtureRepository:
+    &quot;&quot;&quot;Explicit synthetic mode. Does not claim to execute MongoDB pipelines.&quot;&quot;&quot;
+    def __init__(self, records=None):
+        self.records = records if records is not None else json.loads(
+            (Path(__file__).parent.parent / &quot;data&quot; / &quot;demo_animals.json&quot;).read_text())
+
+    def page(self, request):
+        rows = [r for r in self.records if fixture_matches(r, request)]
+        for field, direction in reversed(request.sort):
+            rows.sort(key=lambda r: fixture_sort_key(r.get(field)), reverse=direction == -1)
+        return PageResult(normalize(rows[request.offset:request.offset + request.size]),
+                          len(rows), request.page, request.size)
+
+    def summary(self, request):
+        counts = Counter((r.get(&quot;breed&quot;).strip() or &quot;Unknown&quot;)
+                         if isinstance(r.get(&quot;breed&quot;), str) else &quot;Unknown&quot;
+                         for r in self.records if fixture_matches(r, request))
+        return dict(sorted(counts.items(), key=lambda pair: (-pair[1], pair[0])))
+
+    def by_ids(self, ids):
+        values = decode_ids(ids)
+        return normalize([r for r in self.records if r.get(&quot;_id&quot;) in values])
+
+    def close(self):
+        pass
+
+
+</code></pre></details><details><summary>queries.py</summary><pre tabindex="0" role="region" aria-label="queries.py"><code>&quot;&quot;&quot;CS 499 Enhancement Three, Joshua Kelly, 2026-11-28, version 3.0.
+
+Compile a deliberately small table-filter language into server-owned predicates.
+No MongoDB query object, field path, regular expression, or operator comes from
+the browser. Pages are one-based here and zero-based only at the Dash boundary.
+&quot;&quot;&quot;
+
+import json
+import math
+import re
+from dataclasses import dataclass
+from bson import ObjectId
+from .domain import FIELDS, rescue_query, valid_id
+
+NUMERIC_FIELDS = {&quot;age_upon_outcome_in_weeks&quot;, &quot;location_lat&quot;, &quot;location_long&quot;}
+PROJECTION = {&quot;_id&quot;: 1, **{field: 1 for field in FIELDS}}
+MAX_OFFSET = 1_000_000
+OPERATORS = {&quot;eq&quot;: &quot;$eq&quot;, &quot;ne&quot;: &quot;$ne&quot;, &quot;gt&quot;: &quot;$gt&quot;, &quot;ge&quot;: &quot;$gte&quot;,
+             &quot;lt&quot;: &quot;$lt&quot;, &quot;le&quot;: &quot;$lte&quot;, &quot;=&quot;: &quot;$eq&quot;, &quot;!=&quot;: &quot;$ne&quot;,
+             &quot;&gt;&quot;: &quot;$gt&quot;, &quot;&gt;=&quot;: &quot;$gte&quot;, &quot;&lt;&quot;: &quot;$lt&quot;, &quot;&lt;=&quot;: &quot;$lte&quot;}
+
+
+class InvalidRequest(ValueError):
+    &quot;&quot;&quot;A rejected request must never silently become an unrestricted search.&quot;&quot;&quot;
+
+
+def filter_terms(expression):
+    if not isinstance(expression, str) or len(expression) &gt; 2048:
+        raise InvalidRequest(&quot;Filter text must be at most 2048 characters.&quot;)
+    if not expression.strip():
+        return []
+    # Split AND only outside JSON double-quoted strings, including escaped quotes.
+    parts, start, quoted, escaped = [], 0, False, False
+    i = 0
+    while i &lt; len(expression):
+        c = expression[i]
+        if quoted:
+            if escaped:
+                escaped = False
+            elif c == &quot;\\&quot;:
+                escaped = True
+            elif c == &#x27;&quot;&#x27;:
+                quoted = False
+        elif c == &#x27;&quot;&#x27;:
+            quoted = True
+        elif expression[i:i+2] == &quot;&amp;&amp;&quot;:
+            parts.append(expression[start:i].strip())
+            start = i + 2
+            i += 1
+        i += 1
+    parts.append(expression[start:].strip())
+    if quoted or len(parts) &gt; 8:
+        raise InvalidRequest(&quot;Use up to eight AND filters and closed double quotes.&quot;)
+    terms = []
+    for part in parts:
+        match = re.fullmatch(r&quot;\{([A-Za-z_]+)\}\s*(contains|eq|ne|ge|gt|le|lt|&gt;=|&lt;=|!=|=|&gt;|&lt;)\s+(.+)&quot;, part)
+        if not match:
+            raise InvalidRequest(&quot;Use {field} operator value, joined with &amp;&amp;.&quot;)
+        field, op, raw = match.groups()
+        if field not in FIELDS:
+            raise InvalidRequest(&quot;Filter field is not allowed.&quot;)
+        if field in NUMERIC_FIELDS:
+            if op == &quot;contains&quot;:
+                raise InvalidRequest(&quot;Numeric fields require a comparison operator.&quot;)
+            try:
+                value = float(raw)
+            except ValueError:
+                raise InvalidRequest(&quot;Numeric filters require a finite number.&quot;) from None
+            if not math.isfinite(value):
+                raise InvalidRequest(&quot;Numeric filters require a finite number.&quot;)
+        else:
+            if op not in (&quot;contains&quot;, &quot;eq&quot;, &quot;ne&quot;, &quot;=&quot;, &quot;!=&quot;):
+                raise InvalidRequest(&quot;Text fields support contains, eq, and ne.&quot;)
+            try:
+                value = json.loads(raw) if raw.startswith(&#x27;&quot;&#x27;) else raw
+            except ValueError:
+                raise InvalidRequest(&quot;Invalid quoted filter value.&quot;) from None
+            if not isinstance(value, str) or not value or len(value) &gt; 100:
+                raise InvalidRequest(&quot;Text filter values must contain 1 to 100 characters.&quot;)
+            if not raw.startswith(&#x27;&quot;&#x27;) and any(c in raw for c in &#x27;{}[]&quot;|&#x27;):
+                raise InvalidRequest(&quot;Quote special characters in text filter values.&quot;)
+        terms.append((field, op, value))
+    return terms
+
+
+def make_query(category, expression=&quot;&quot;):
+    try:
+        preset = rescue_query(category)
+    except (ValueError, TypeError):
+        raise InvalidRequest(&quot;Choose a listed rescue category.&quot;) from None
+    predicates = [preset] if preset else []
+    for field, op, value in filter_terms(expression):
+        # Type guards prevent missing values from matching $ne and arrays from
+        # satisfying scalar comparisons. The collection validator enforces shape.
+        condition = {&quot;$type&quot;: &quot;number&quot; if field in NUMERIC_FIELDS else &quot;string&quot;,
+                     &quot;$not&quot;: {&quot;$type&quot;: &quot;array&quot;}}
+        if op == &quot;contains&quot;:
+            condition.update({&quot;$regex&quot;: re.escape(value), &quot;$options&quot;: &quot;i&quot;})
+        else:
+            condition[OPERATORS[op]] = value
+        predicates.append({field: condition})
+    return {&quot;$and&quot;: predicates} if len(predicates) &gt; 1 else (predicates[0] if predicates else {})
+
+
+def sort_spec(sort_by):
+    if not isinstance(sort_by, list) or len(sort_by) &gt; 1:
+        raise InvalidRequest(&quot;Choose one sortable column.&quot;)
+    result = []
+    for item in sort_by:
+        if not isinstance(item, dict) or set(item) != {&quot;column_id&quot;, &quot;direction&quot;}:
+            raise InvalidRequest(&quot;Invalid sort request.&quot;)
+        key, direction = item[&quot;column_id&quot;], item[&quot;direction&quot;]
+        if not isinstance(key, str) or key not in FIELDS or direction not in (&quot;asc&quot;, &quot;desc&quot;):
+            raise InvalidRequest(&quot;Sort field or direction is not allowed.&quot;)
+        result.append((key, 1 if direction == &quot;asc&quot; else -1))
+    # A unique tie-breaker prevents ambiguous ordering on a fixed data snapshot.
+    return result + [(&quot;_id&quot;, 1)]
+
+
+@dataclass(frozen=True)
+class PageRequest:
+    category: str = &quot;all&quot;
+    page: int = 1
+    size: int = 10
+    filters: str = &quot;&quot;
+    sort_by: tuple = ()
+
+    def __post_init__(self):
+        if type(self.page) is not int or self.page &lt; 1:
+            raise InvalidRequest(&quot;Page must be an integer of at least 1.&quot;)
+        if type(self.size) is not int or not 1 &lt;= self.size &lt;= 100:
+            raise InvalidRequest(&quot;Page size must be an integer from 1 to 100.&quot;)
+        if self.offset &gt; MAX_OFFSET:
+            raise InvalidRequest(&quot;Page offset exceeds the supported limit. Narrow the search.&quot;)
+        make_query(self.category, self.filters)
+        self.sort
+
+    @property
+    def offset(self):
+        return (self.page - 1) * self.size
+
+    @property
+    def query(self):
+        return make_query(self.category, self.filters)
+
+    @property
+    def sort(self):
+        if not isinstance(self.sort_by, (list, tuple)):
+            raise InvalidRequest(&quot;Invalid sort request.&quot;)
+        return sort_spec(list(self.sort_by))
+
+
+def decode_ids(ids):
+    if not isinstance(ids, list) or len(ids) &gt; 21 or not all(valid_id(k) for k in ids):
+        raise InvalidRequest(&quot;Supply at most 21 valid record identifiers.&quot;)
+    result = []
+    for key in dict.fromkeys(ids):
+        prefix, value = key.split(&quot;:&quot;, 1)
+        value = ObjectId(value) if prefix == &quot;oid&quot; else int(value) if prefix == &quot;int&quot; else value
+        if prefix == &quot;int&quot; and not -(2**63) &lt;= value &lt; 2**63:
+            raise InvalidRequest(&quot;Integer identifiers must fit signed 64-bit storage.&quot;)
+        result.append(value)
+    return result
+
+
+def breed_pipeline(query):
+    # Trim valid strings; absent, blank, null, and malformed breed values share
+    # one explicit group. Aggregation sees every match, independent of the page.
+    label = {&quot;$cond&quot;: [{&quot;$eq&quot;: [{&quot;$type&quot;: &quot;$breed&quot;}, &quot;string&quot;]},
+                        {&quot;$trim&quot;: {&quot;input&quot;: &quot;$breed&quot;}}, &quot;&quot;]}
+    return [{&quot;$match&quot;: query}, {&quot;$project&quot;: {&quot;label&quot;: label}},
+            {&quot;$group&quot;: {&quot;_id&quot;: {&quot;$cond&quot;: [{&quot;$eq&quot;: [&quot;$label&quot;, &quot;&quot;]}, &quot;Unknown&quot;, &quot;$label&quot;]},
+                        &quot;count&quot;: {&quot;$sum&quot;: 1}}},
+            {&quot;$sort&quot;: {&quot;count&quot;: -1, &quot;_id&quot;: 1}}]
+</code></pre></details><details><summary>callbacks.py</summary><pre tabindex="0" role="region" aria-label="callbacks.py"><code>&quot;&quot;&quot;CS 499 Enhancement Three, Joshua Kelly, 2026-11-28, version 3.0.
+
+Page changes cross the database boundary; no full result set is sent to Dash.
+Shortlist attributes are always resolved by validated identifiers on the server.
+&quot;&quot;&quot;
+from dash import Input, Output, State, ctx
+from .domain import clean_ids, display, update_shortlist, FIELDS, valid_id
+from .queries import PageRequest, InvalidRequest
+from .repository import DataUnavailable
+from .presentation import animal_map, chart_counts, comparison
+
+
+def request_from_table(category, page_current, size, filters, sort_by):
+    if type(page_current) is not int or page_current &lt; 0:
+        raise InvalidRequest(&quot;Table page must be a nonnegative integer.&quot;)
+    return PageRequest(category, page_current + 1, size, filters, sort_by)
+
+
+def load_page(repository, request):
+    page = repository.page(request)
+    counts = repository.summary(request)
+    if page.total == 0:
+        message = &quot;No animals match the current filters.&quot;
+    elif not page.rows:
+        message = f&quot;Page is beyond the {page.total} matching animals. Return to an earlier page.&quot;
+    else:
+        message = f&quot;{len(page.rows)} shown of {page.total} matching animals. Page {page.page} of {page.page_count}.&quot;
+    return page.rows, message, page.page_count, chart_counts(counts)
+
+
+def process_shortlist(repository, action, stored, selected, request, remove_id):
+    if action == &quot;clear&quot;:
+        return [], &quot;Shortlist cleared.&quot;, comparison([], {}), []
+    ids = clean_ids(stored)
+    candidate = selected[0] if isinstance(selected, list) and len(selected) == 1 and valid_id(selected[0]) else None
+    try:
+        # At most 20 retained IDs plus one selected ID, with no collection scan.
+        wanted = list(dict.fromkeys(ids + ([candidate] if candidate else [])))
+        records = {r[&quot;id&quot;]: r for r in repository.by_ids(wanted)}
+        visible = {r[&quot;id&quot;] for r in repository.page(request).rows} if action == &quot;add&quot; else set()
+        ids, message = update_shortlist(action, ids, remove_id if action == &quot;remove&quot; else candidate,
+                                        records, visible)
+        options = [{&quot;label&quot;: f&quot;{display(records[k].get(&#x27;name&#x27;))} ({display(records[k].get(&#x27;animal_id&#x27;))})&quot;,
+                    &quot;value&quot;: k} for k in ids]
+        return ids, message, comparison(ids, records), options
+    except (DataUnavailable, InvalidRequest) as exc:
+        if action == &quot;remove&quot; and remove_id in ids:
+            ids.remove(remove_id)
+        return ids, str(exc), &quot;Comparison unavailable until data can be reloaded.&quot;, [
+            {&quot;label&quot;: k, &quot;value&quot;: k} for k in ids]
+
+
+def register_callbacks(app, repository):
+    @app.callback(
+        Output(&quot;animals&quot;, &quot;data&quot;), Output(&quot;data-status&quot;, &quot;children&quot;),
+        Output(&quot;animals&quot;, &quot;page_count&quot;), Output(&quot;breed-chart&quot;, &quot;figure&quot;),
+        Output(&quot;animals&quot;, &quot;selected_rows&quot;), Output(&quot;animals&quot;, &quot;selected_row_ids&quot;),
+        Output(&quot;animals&quot;, &quot;page_current&quot;), Output(&quot;animals&quot;, &quot;filter_query&quot;), Output(&quot;animals&quot;, &quot;sort_by&quot;),
+        Input(&quot;rescue&quot;, &quot;value&quot;), Input(&quot;reload&quot;, &quot;n_clicks&quot;),
+        Input(&quot;animals&quot;, &quot;page_current&quot;), Input(&quot;animals&quot;, &quot;page_size&quot;),
+        Input(&quot;animals&quot;, &quot;filter_query&quot;), Input(&quot;animals&quot;, &quot;sort_by&quot;),
+    )
+    def refresh(category, _, page, size, filters, sorts):
+        changed = set(ctx.triggered_prop_ids)
+        if changed &amp; {&quot;rescue.value&quot;, &quot;reload.n_clicks&quot;, &quot;animals.filter_query&quot;, &quot;animals.sort_by&quot;, &quot;animals.page_size&quot;}:
+            page = 0
+        if &quot;rescue.value&quot; in changed:
+            filters, sorts = &quot;&quot;, []
+        try:
+            result = load_page(repository, request_from_table(category, page, size, filters, sorts))
+        except (InvalidRequest, DataUnavailable) as exc:
+            figure = chart_counts({})
+            figure[&quot;layout&quot;][&quot;annotations&quot;][0][&quot;text&quot;] = str(exc)
+            result = [], str(exc), 0, figure
+            # Return well-typed component properties even for crafted HTTP input.
+            page = page if type(page) is int and page &gt;= 0 else 0
+            filters = filters if isinstance(filters, str) else &quot;&quot;
+            sorts = sorts if isinstance(sorts, list) else []
+        return (*result, [], [], page, filters, sorts)
+
+    @app.callback(Output(&quot;animal-map&quot;, &quot;children&quot;),
+                  Input(&quot;animals&quot;, &quot;selected_row_ids&quot;), Input(&quot;animals&quot;, &quot;data&quot;),
+                  State(&quot;rescue&quot;, &quot;value&quot;), State(&quot;animals&quot;, &quot;page_current&quot;),
+                  State(&quot;animals&quot;, &quot;page_size&quot;), State(&quot;animals&quot;, &quot;filter_query&quot;), State(&quot;animals&quot;, &quot;sort_by&quot;))
+    def location(selected, data, category, page, size, filters, sorts):
+        candidate = selected[0] if isinstance(selected, list) and len(selected) == 1 else None
+        if candidate is None:
+            return animal_map(data or [], None)
+        try:
+            request = request_from_table(category, page, size, filters, sorts)
+            rows = repository.page(request).rows
+            return animal_map(rows, candidate)
+        except (InvalidRequest, DataUnavailable) as exc:
+            return str(exc)
+
+    @app.callback(Output(&quot;animals&quot;, &quot;style_data_conditional&quot;), Input(&quot;animals&quot;, &quot;selected_columns&quot;))
+    def highlight(columns):
+        return [{&quot;if&quot;: {&quot;column_id&quot;: key}, &quot;backgroundColor&quot;: &quot;#D2F3FF&quot;}
+                for key in (columns if isinstance(columns, list) else []) if isinstance(key, str) and key in FIELDS]
+
+    @app.callback(
+        Output(&quot;shortlist&quot;, &quot;data&quot;), Output(&quot;shortlist-status&quot;, &quot;children&quot;),
+        Output(&quot;comparison&quot;, &quot;children&quot;), Output(&quot;remove-id&quot;, &quot;options&quot;), Output(&quot;remove-id&quot;, &quot;value&quot;),
+        Input(&quot;add&quot;, &quot;n_clicks&quot;), Input(&quot;remove&quot;, &quot;n_clicks&quot;), Input(&quot;clear&quot;, &quot;n_clicks&quot;), Input(&quot;animals&quot;, &quot;data&quot;),
+        State(&quot;shortlist&quot;, &quot;data&quot;), State(&quot;animals&quot;, &quot;selected_row_ids&quot;), State(&quot;rescue&quot;, &quot;value&quot;),
+        State(&quot;remove-id&quot;, &quot;value&quot;), State(&quot;animals&quot;, &quot;page_current&quot;), State(&quot;animals&quot;, &quot;page_size&quot;),
+        State(&quot;animals&quot;, &quot;filter_query&quot;), State(&quot;animals&quot;, &quot;sort_by&quot;),
+    )
+    def shortlist(_add, _remove, _clear, _data, stored, selected, category, remove_id, page, size, filters, sorts):
+        action = ctx.triggered_id if ctx.triggered_id in (&quot;add&quot;, &quot;remove&quot;, &quot;clear&quot;) else &quot;refresh&quot;
+        try:
+            request = request_from_table(category, page, size, filters, sorts)
+            result = process_shortlist(repository, action, stored, selected, request, remove_id)
+        except InvalidRequest as exc:
+            if action == &quot;clear&quot;:
+                result = [], &quot;Shortlist cleared.&quot;, comparison([], {}), []
+            else:
+                result = clean_ids(stored), str(exc), &quot;Correct the table request to restore comparison.&quot;, []
+        return (*result, None)
+</code></pre></details><details><summary>domain.py</summary><pre tabindex="0" role="region" aria-label="domain.py"><code>&quot;&quot;&quot;Rescue criteria and comparison rules, independent of Dash and MongoDB.&quot;&quot;&quot;
+
+import math
+import re
+from collections import Counter
+from datetime import date, datetime
+
+FIELDS = {
+    &quot;animal_id&quot;: &quot;Animal ID&quot;,
+    &quot;name&quot;: &quot;Name&quot;,
+    &quot;animal_type&quot;: &quot;Animal type&quot;,
+    &quot;breed&quot;: &quot;Breed&quot;,
+    &quot;age_upon_outcome_in_weeks&quot;: &quot;Age in weeks&quot;,
+    &quot;sex_upon_outcome&quot;: &quot;Sex&quot;,
+    &quot;color&quot;: &quot;Color&quot;,
+    &quot;outcome_type&quot;: &quot;Outcome&quot;,
+    &quot;date_of_birth&quot;: &quot;Date of birth&quot;,
+    &quot;location_lat&quot;: &quot;Latitude&quot;,
+    &quot;location_long&quot;: &quot;Longitude&quot;,
+}
+PRESETS = {
+    &quot;water&quot;: (
+        [&quot;Labrador Retriever&quot;, &quot;Chesapeake Bay Retriever&quot;, &quot;Newfoundland&quot;],
+        &quot;Intact Female&quot;,
+        26,
+        156,
+    ),
+    &quot;mountain&quot;: (
+        [
+            &quot;German Shepherd&quot;,
+            &quot;Alaskan Malamute&quot;,
+            &quot;Old English Sheepdog&quot;,
+            &quot;Siberian Husky&quot;,
+            &quot;Rottweiler&quot;,
+        ],
+        &quot;Intact Male&quot;,
+        26,
+        156,
+    ),
+    &quot;disaster&quot;: (
+        [
+            &quot;Doberman Pinscher&quot;,
+            &quot;German Shepherd&quot;,
+            &quot;Golden Retriever&quot;,
+            &quot;Bloodhound&quot;,
+            &quot;Rottweiler&quot;,
+        ],
+        &quot;Intact Male&quot;,
+        20,
+        300,
+    ),
+}
+MAX_SHORTLIST = 20
+
+
+def rescue_query(category):
+    if category in (&quot;all&quot;, &quot;reset&quot;):
+        return {}
+    if not isinstance(category, str) or category not in PRESETS:
+        raise ValueError(&quot;Choose a listed rescue category.&quot;)
+    breeds, sex, low, high = PRESETS[category]
+    return {
+        &quot;animal_type&quot;: &quot;Dog&quot;,
+        &quot;breed&quot;: {&quot;$regex&quot;: &quot;|&quot;.join(map(re.escape, breeds)), &quot;$options&quot;: &quot;i&quot;},
+        &quot;sex_upon_outcome&quot;: sex,
+        &quot;age_upon_outcome_in_weeks&quot;: {&quot;$gte&quot;: low, &quot;$lte&quot;: high},
+    }
+
+
+def matches(record, category):
+    query = rescue_query(category)
+    if not query:
+        return True
+    age = record.get(&quot;age_upon_outcome_in_weeks&quot;)
+    return (
+        record.get(&quot;animal_type&quot;) == &quot;Dog&quot;
+        and record.get(&quot;sex_upon_outcome&quot;) == query[&quot;sex_upon_outcome&quot;]
+        and isinstance(age, (int, float))
+        and not isinstance(age, bool)
+        and query[&quot;age_upon_outcome_in_weeks&quot;][&quot;$gte&quot;]
+        &lt;= age
+        &lt;= query[&quot;age_upon_outcome_in_weeks&quot;][&quot;$lte&quot;]
+        and isinstance(record.get(&quot;breed&quot;), str)
+        and re.search(query[&quot;breed&quot;][&quot;$regex&quot;], record[&quot;breed&quot;], re.I) is not None
+    )
+
+
+def scalar(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def display(value):
+    value = scalar(value)
+    return &quot;Unknown&quot; if value is None else str(value)
+
+
+def valid_id(value):
+    return (
+        isinstance(value, str)
+        and re.fullmatch(
+            r&quot;(?:oid:[0-9a-f]{24}|str:[A-Za-z0-9_-]{1,100}|int:-?[0-9]{1,20})&quot;, value
+        )
+        is not None
+    )
+
+
+def clean_ids(value):
+    if not isinstance(value, list):
+        return []
+    return list(dict.fromkeys(x for x in value[:100] if valid_id(x)))[:MAX_SHORTLIST]
+
+
+def update_shortlist(action, stored, selected, available, visible_ids=None):
+    &quot;&quot;&quot;Resolve browser IDs against trusted records. Never trust browser attributes.&quot;&quot;&quot;
+    ids = [x for x in clean_ids(stored) if x in available]
+    if action == &quot;clear&quot;:
+        return [], &quot;Shortlist cleared.&quot;
+    if action == &quot;remove&quot;:
+        if not valid_id(selected) or selected not in ids:
+            return ids, &quot;Choose an animal currently in the shortlist.&quot;
+        return [x for x in ids if x != selected], &quot;Animal removed.&quot;
+    if action == &quot;add&quot;:
+        if (
+            not valid_id(selected)
+            or selected not in available
+            or (visible_ids is not None and selected not in visible_ids)
+        ):
+            return ids, &quot;Select a current visible animal before adding it.&quot;
+        if selected in ids:
+            return ids, &quot;This animal is already in the shortlist.&quot;
+        if len(ids) &gt;= MAX_SHORTLIST:
+            return (
+                ids,
+                f&quot;The shortlist holds {MAX_SHORTLIST} animals. Remove one first.&quot;,
+            )
+        return ids + [selected], &quot;Animal added.&quot;
+    return ids, (
+        &quot;Unavailable or invalid entries were removed.&quot; if ids != stored else &quot;&quot;
+    )
+
+
+def breed_counts(rows):
+    return dict(sorted(Counter(display(r.get(&quot;breed&quot;)) for r in rows).items()))
+
+
+def coordinates(record):
+    try:
+        lat, lon = record.get(&quot;location_lat&quot;), record.get(&quot;location_long&quot;)
+        if isinstance(lat, bool) or isinstance(lon, bool):
+            return None
+        lat, lon = float(lat), float(lon)
+        return (
+            [lat, lon]
+            if math.isfinite(lat)
+            and math.isfinite(lon)
+            and -90 &lt;= lat &lt;= 90
+            and -180 &lt;= lon &lt;= 180
+            else None
+        )
+    except (TypeError, ValueError):
+        return None
+</code></pre></details><details><summary>config.py</summary><pre tabindex="0" role="region" aria-label="config.py"><code>&quot;&quot;&quot;Environment configuration without embedded credentials.&quot;&quot;&quot;
+
+import os
+import re
+from urllib.parse import urlsplit, parse_qs
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Settings:
+    mongo_uri: str = field(default=&quot;&quot;, repr=False)
+    database: str = &quot;aac&quot;
+    collection: str = &quot;animals&quot;
+    timeout_ms: int = 3000
+    demo: bool = False
+
+    def validate(self):
+        if type(self.timeout_ms) is not int or not 100 &lt;= self.timeout_ms &lt;= 30000:
+            raise ValueError(&quot;Timeout must be between 100 and 30000 milliseconds.&quot;)
+        if not all(isinstance(s, str) and re.fullmatch(r&quot;[A-Za-z0-9_-]{1,64}&quot;, s)
+                   for s in (self.database, self.collection)):
+            raise ValueError(&quot;Invalid database or collection name.&quot;)
+        if self.demo:
+            return
+        if not isinstance(self.mongo_uri, str) or not self.mongo_uri.startswith((&quot;mongodb://&quot;, &quot;mongodb+srv://&quot;)):
+            raise ValueError(&quot;Set MONGODB_URI or select explicit demo mode.&quot;)
+        parsed = urlsplit(self.mongo_uri)
+        options = {k.lower(): v for k, v in parse_qs(parsed.query).items()}
+        unsafe = (&quot;tlsinsecure&quot;, &quot;tlsallowinvalidcertificates&quot;, &quot;tlsallowinvalidhostnames&quot;)
+        if any(any(v.lower() == &quot;true&quot; for v in options.get(k, [])) for k in unsafe):
+            raise ValueError(&quot;TLS certificate validation must remain enabled.&quot;)
+        hosts = parsed.netloc.rsplit(&quot;@&quot;, 1)[-1].split(&quot;,&quot;)
+        local = all(re.fullmatch(r&quot;(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?&quot;, h) for h in hosts)
+        tls_values = options.get(&quot;tls&quot;, []) + options.get(&quot;ssl&quot;, [])
+        if not local and (any(v.lower() == &quot;false&quot; for v in tls_values) or
+                          not (parsed.scheme == &quot;mongodb+srv&quot; or tls_values == [&quot;true&quot;])):
+            raise ValueError(&quot;Remote MongoDB connections require validated TLS.&quot;)
+
+    @classmethod
+    def from_env(cls):
+        mode = os.getenv(&quot;RESCUE_DEMO&quot;, &quot;0&quot;)
+        if mode not in (&quot;0&quot;, &quot;1&quot;):
+            raise ValueError(&quot;RESCUE_DEMO must be 0 or 1.&quot;)
+        uri = os.getenv(&quot;MONGODB_URI&quot;, &quot;&quot;)
+        if mode == &quot;0&quot; and not uri.startswith((&quot;mongodb://&quot;, &quot;mongodb+srv://&quot;)):
+            raise ValueError(&quot;Set MONGODB_URI or use RESCUE_DEMO=1 for synthetic data.&quot;)
+        database = os.getenv(&quot;MONGODB_DATABASE&quot;, &quot;aac&quot;)
+        collection = os.getenv(&quot;MONGODB_COLLECTION&quot;, &quot;animals&quot;)
+        if not all(
+            re.fullmatch(r&quot;[A-Za-z0-9_-]{1,64}&quot;, s) for s in (database, collection)
+        ):
+            raise ValueError(
+                &quot;Database and collection names must use letters, numbers, underscores, or hyphens.&quot;
+            )
+        try:
+            timeout = int(os.getenv(&quot;MONGODB_TIMEOUT_MS&quot;, &quot;3000&quot;))
+            if not 100 &lt;= timeout &lt;= 30000:
+                raise ValueError
+        except ValueError:
+            raise ValueError(
+                &quot;MONGODB_TIMEOUT_MS must be between 100 and 30000.&quot;
+            ) from None
+        result = cls(uri, database, collection, timeout, mode == &quot;1&quot;)
+        result.validate()
+        return result
+</code></pre></details><details><summary>admin.py</summary><pre tabindex="0" role="region" aria-label="admin.py"><code>&quot;&quot;&quot;Explicit operator actions, excluded from the dashboard&#x27;s read-only API.
+
+CS 499 Enhancement Three, Joshua Kelly, 2026-11-28, version 3.0.
+Index creation and validation changes require administrative credentials and
+must be evaluated on an isolated copy before applying to a shelter collection.
+&quot;&quot;&quot;
+from .domain import FIELDS
+from .queries import NUMERIC_FIELDS
+
+CANDIDATE_NAME = &#x27;rescue_sex_age_id&#x27;
+CANDIDATE_KEYS = [(&#x27;sex_upon_outcome&#x27;,1),(&#x27;age_upon_outcome_in_weeks&#x27;,1),(&#x27;_id&#x27;,1)]
+
+def schema_validator():
+    return {&#x27;$jsonSchema&#x27;: {
+        &#x27;bsonType&#x27;:&#x27;object&#x27;, &#x27;required&#x27;:[&#x27;_id&#x27;],
+        &#x27;properties&#x27;:{
+            &#x27;_id&#x27;:{&#x27;bsonType&#x27;:[&#x27;objectId&#x27;,&#x27;string&#x27;,&#x27;int&#x27;,&#x27;long&#x27;]},
+            **{field: {&#x27;bsonType&#x27;:([&#x27;double&#x27;,&#x27;int&#x27;,&#x27;long&#x27;,&#x27;null&#x27;]
+                                  if field in NUMERIC_FIELDS else [&#x27;string&#x27;,&#x27;null&#x27;])}
+               for field in FIELDS},
+        },
+    }}
+
+def apply_candidate_index(collection):
+    &quot;&quot;&quot;Idempotent named nonunique index; never drop existing operator indexes.&quot;&quot;&quot;
+    return collection.create_index(CANDIDATE_KEYS,name=CANDIDATE_NAME)
+</code></pre></details><details><summary>presentation.py</summary><pre tabindex="0" role="region" aria-label="presentation.py"><code>&quot;&quot;&quot;Dashboard components built from validated animal records.&quot;&quot;&quot;
+
+from dash import dcc, html
+import dash_leaflet as dl
+from .domain import FIELDS, breed_counts, coordinates, display
+
+
+def chart(rows):
+    counts = breed_counts(rows)
+    return chart_counts(counts)
+
+
+def chart_counts(counts):
+    figure = {
+        &quot;data&quot;: (
+            [{&quot;type&quot;: &quot;pie&quot;, &quot;labels&quot;: list(counts), &quot;values&quot;: list(counts.values())}]
+            if counts
+            else []
+        ),
+        &quot;layout&quot;: {&quot;title&quot;: {&quot;text&quot;: &quot;Breed distribution across all matches&quot;}, &quot;height&quot;: 350},
+    }
+    if not counts:
+        figure[&quot;layout&quot;][&quot;annotations&quot;] = [
+            {&quot;text&quot;: &quot;No animals match the current filters.&quot;, &quot;showarrow&quot;: False}
+        ]
+    return figure
+
+
+def animal_map(rows, selected):
+    if not rows:
+        return html.P(&quot;No animals to map.&quot;)
+    row = next((r for r in rows if r[&quot;id&quot;] == selected), None)
+    if row is None:
+        return html.P(&quot;Select a visible animal to display its location.&quot;)
+    position = coordinates(row)
+    if position is None:
+        return html.P(&quot;Location unavailable for the selected animal.&quot;)
+    return dl.Map(
+        center=position,
+        zoom=11,
+        style={&quot;height&quot;: &quot;350px&quot;, &quot;width&quot;: &quot;100%&quot;},
+        children=[
+            dl.TileLayer(),
+            dl.Marker(
+                position=position,
+                children=[
+                    dl.Tooltip(display(row.get(&quot;name&quot;))),
+                    dl.Popup(
+                        f&quot;{display(row.get(&#x27;name&#x27;))}: {display(row.get(&#x27;breed&#x27;))}&quot;
+                    ),
+                ],
+            ),
+        ],
+    )
+
+
+def comparison(ids, records):
+    if not ids:
+        return html.P(&quot;Select an animal in the table, then click Add to comparison.&quot;)
+    fields = [k for k in FIELDS if not k.startswith(&quot;location_&quot;)]
+    return html.Table(
+        [
+            html.Thead(
+                html.Tr(
+                    [html.Th(&quot;Attribute&quot;)]
+                    + [
+                        html.Th(
+                            f&quot;{display(records[k].get(&#x27;name&#x27;))} ({display(records[k].get(&#x27;animal_id&#x27;))})&quot;
+                        )
+                        for k in ids
+                    ]
+                )
+            ),
+            html.Tbody(
+                [
+                    html.Tr(
+                        [html.Th(FIELDS[f])]
+                        + [html.Td(display(records[k].get(f))) for k in ids]
+                    )
+                    for f in fields
+                ]
+            ),
+        ],
+        style={&quot;borderCollapse&quot;: &quot;collapse&quot;, &quot;width&quot;: &quot;100%&quot;},
+    )
+</code></pre></details><details><summary>layout.py</summary><pre tabindex="0" role="region" aria-label="layout.py"><code>from dash import dcc, html, dash_table
+from .domain import FIELDS
+
+
+def build_layout(demo):
+    return html.Main(
+        [
+            html.H1(&quot;Joshua Kelly | Animal Rescue Dashboard&quot;),
+            html.P(&quot;Grazioso Salvare rescue candidate selection and comparison&quot;),
+            html.P(
+                (
+                    &quot;DEMO MODE: synthetic test animals, not live shelter records.&quot;
+                    if demo
+                    else &quot;MongoDB mode: configured shelter collection.&quot;
+                ),
+                id=&quot;data-mode&quot;,
+            ),
+            dcc.Store(id=&quot;shortlist&quot;, storage_type=&quot;session&quot;, data=[]),
+            dcc.RadioItems(
+                id=&quot;rescue&quot;,
+                value=&quot;all&quot;,
+                options=[
+                    {&quot;label&quot;: label, &quot;value&quot;: key}
+                    for key, label in [
+                        (&quot;all&quot;, &quot;All&quot;),
+                        (&quot;water&quot;, &quot;Water Rescue&quot;),
+                        (&quot;mountain&quot;, &quot;Mountain or Wilderness Rescue&quot;),
+                        (&quot;disaster&quot;, &quot;Disaster or Individual Tracking&quot;),
+                        (&quot;reset&quot;, &quot;Reset&quot;),
+                    ]
+                ],
+                inline=True,
+            ),
+            html.Button(&quot;Reload data&quot;, id=&quot;reload&quot;, n_clicks=0),
+            html.P(id=&quot;data-status&quot;, role=&quot;status&quot;),
+            html.P(&#x27;Filter text with contains or eq; filter numbers with =, &gt;=, or &lt;=. The breed chart covers all matching animals.&#x27;),
+            dash_table.DataTable(
+                id=&quot;animals&quot;,
+                data=[],
+                columns=[
+                    {
+                        &quot;name&quot;: label,
+                        &quot;id&quot;: key,
+                        &quot;selectable&quot;: True,
+                        &quot;type&quot;: (
+                            &quot;numeric&quot;
+                            if key
+                            in (
+                                &quot;age_upon_outcome_in_weeks&quot;,
+                                &quot;location_lat&quot;,
+                                &quot;location_long&quot;,
+                            )
+                            else &quot;text&quot;
+                        ),
+                    }
+                    for key, label in FIELDS.items()
+                ],
+                row_selectable=&quot;single&quot;,
+                column_selectable=&quot;multi&quot;,
+                selected_rows=[],
+                selected_row_ids=[],
+                selected_columns=[],
+                page_size=10,
+                page_current=0,
+                page_action=&quot;custom&quot;,
+                page_count=0,
+                sort_action=&quot;custom&quot;,
+                sort_mode=&quot;single&quot;,
+                filter_action=&quot;custom&quot;,
+                sort_by=[],
+                filter_query=&quot;&quot;,
+                style_table={&quot;overflowX&quot;: &quot;auto&quot;},
+                style_cell={
+                    &quot;textAlign&quot;: &quot;left&quot;,
+                    &quot;minWidth&quot;: &quot;110px&quot;,
+                    &quot;maxWidth&quot;: &quot;220px&quot;,
+                    &quot;whiteSpace&quot;: &quot;normal&quot;,
+                },
+            ),
+            html.Button(&quot;Add to comparison&quot;, id=&quot;add&quot;, n_clicks=0),
+            html.H2(&quot;Comparison shortlist&quot;),
+            html.P(
+                &quot;Animals remain in your shortlist when filters change. Up to 20 animals per browser session.&quot;
+            ),
+            html.Div(id=&quot;comparison&quot;, style={&quot;overflowX&quot;: &quot;auto&quot;}),
+            dcc.Dropdown(
+                id=&quot;remove-id&quot;,
+                options=[],
+                placeholder=&quot;Choose an animal to remove&quot;,
+                style={&quot;maxWidth&quot;: &quot;550px&quot;},
+            ),
+            html.Button(&quot;Remove selected animal&quot;, id=&quot;remove&quot;, n_clicks=0),
+            html.Button(&quot;Clear shortlist&quot;, id=&quot;clear&quot;, n_clicks=0),
+            html.P(id=&quot;shortlist-status&quot;, role=&quot;status&quot;),
+            dcc.Graph(id=&quot;breed-chart&quot;),
+            html.H2(&quot;Selected animal location&quot;),
+            html.Div(id=&quot;animal-map&quot;),
+        ],
+        style={&quot;fontFamily&quot;: &quot;Arial, sans-serif&quot;, &quot;margin&quot;: &quot;24px&quot;},
+    )
+</code></pre></details><details><summary>app.py</summary><pre tabindex="0" role="region" aria-label="app.py"><code>&quot;&quot;&quot;Application factory and local entry point.&quot;&quot;&quot;
+
+import atexit
+from dash import Dash
+from .config import Settings
+from .repository import FixtureRepository, MongoRepository, DataUnavailable
+from .layout import build_layout
+from .callbacks import register_callbacks
+
+
+def create_app(settings=None, repository=None):
+    settings = settings or Settings.from_env()
+    if repository is None:
+        repository = FixtureRepository() if settings.demo else MongoRepository(settings)
+        atexit.register(repository.close)
+    app = Dash(__name__, title=&quot;Animal Rescue Dashboard&quot;)
+    app.layout = lambda: build_layout(settings.demo)
+    register_callbacks(app, repository)
+    return app
+
+
+def main():
+    try:
+        app = create_app()
+    except (ValueError, DataUnavailable) as exc:
+        raise SystemExit(str(exc)) from None
+    app.run(host=&quot;127.0.0.1&quot;, port=8050, debug=False)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></details><details><summary>__init__.py</summary><pre tabindex="0" role="region" aria-label="__init__.py"><code>&quot;&quot;&quot;CS 499 enhancement of Joshua Kelly&#x27;s CS 340 dashboard.&quot;&quot;&quot;
+</code></pre></details></section><section><h2>Measurement and administration scripts</h2><details><summary>manage_indexes.py</summary><pre tabindex="0" role="region" aria-label="manage_indexes.py"><code>&quot;&quot;&quot;Inspect indexes by default. --apply-candidate is an explicit operator action.&quot;&quot;&quot;
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+from rescue_dashboard.config import Settings
+from rescue_dashboard.admin import apply_candidate_index
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(&#x27;--apply-candidate&#x27;,action=&#x27;store_true&#x27;)
+    args=parser.parse_args()
+    # URI is supplied through the environment, never a command-line argument.
+    settings=Settings.from_env()
+    if settings.demo:
+        raise SystemExit(&#x27;Index administration requires MongoDB mode.&#x27;)
+    with MongoClient(settings.mongo_uri,serverSelectionTimeoutMS=settings.timeout_ms) as client:
+        coll=client[settings.database][settings.collection]
+        try:
+            before=list(coll.list_indexes())
+            if args.apply_candidate:apply_candidate_index(coll)
+            print(json.dumps({&#x27;before&#x27;:before,&#x27;after&#x27;:list(coll.list_indexes()),
+                              &#x27;candidate_applied&#x27;:args.apply_candidate},default=str,indent=2))
+        except PyMongoError as exc:
+            raise SystemExit(&#x27;Index operation unavailable: &#x27;+type(exc).__name__) from None
+
+if __name__==&#x27;__main__&#x27;:main()
+</code></pre></details><details><summary>measure_payload.py</summary><pre tabindex="0" role="region" aria-label="measure_payload.py"><code>&quot;&quot;&quot;Measure serialized fixture output volume only, never database query speed.&quot;&quot;&quot;
+import json
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from verify_live import dataset
+from rescue_dashboard.repository import FixtureRepository, normalize
+from rescue_dashboard.queries import PageRequest
+
+def measure():
+    docs=dataset()
+    repo=FixtureRepository(docs)
+    original_rows=normalize(docs)
+    page=repo.page(PageRequest())
+    counts=repo.summary(PageRequest())
+    size=lambda value:len(json.dumps(value,separators=(&#x27;,&#x27;,&#x27;:&#x27;)).encode(&#x27;utf-8&#x27;))
+    return {&#x27;scope&#x27;:&#x27;Controlled synthetic fixture output volume; no MongoDB connection or timing.&#x27;,
+            &#x27;record_count&#x27;:len(docs),&#x27;original_table_rows&#x27;:len(original_rows),&#x27;enhanced_table_rows&#x27;:len(page.rows),
+            &#x27;original_table_json_bytes&#x27;:size(original_rows),&#x27;enhanced_table_json_bytes&#x27;:size(page.rows),
+            &#x27;summary_json_bytes&#x27;:size(counts),&#x27;summary_total&#x27;:sum(counts.values()),
+            &#x27;database_latency_measured&#x27;:False,&#x27;index_speedup_measured&#x27;:False}
+
+if __name__==&#x27;__main__&#x27;:
+    result=measure()
+    target=Path(__file__).resolve().parents[1]/&#x27;docs/payload-results.json&#x27;
+    target.write_text(json.dumps(result,indent=2)+&#x27;\n&#x27;)
+    print(json.dumps(result,indent=2))
+</code></pre></details><details><summary>verify_live.py</summary><pre tabindex="0" role="region" aria-label="verify_live.py"><code>&quot;&quot;&quot;Reproducible isolated MongoDB correctness and benchmark run.
+
+CS 499 Enhancement Three, Joshua Kelly, 2026-11-28, version 3.0.
+Uses only a new UUID-named database starting with cs499_verify_. It never writes
+to the application&#x27;s configured database. Set RESCUE_TEST_MONGODB_URI explicitly.
+Results contain synthetic identifiers, index plans, and timings, never the URI.
+&quot;&quot;&quot;
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import statistics
+import sys
+import time
+import uuid
+from collections import Counter
+from datetime import datetime, timezone
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from bson import ObjectId
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+from rescue_dashboard.admin import apply_candidate_index, schema_validator
+from rescue_dashboard.config import Settings
+from rescue_dashboard.queries import PageRequest, PROJECTION
+from rescue_dashboard.repository import MongoRepository, fixture_sort_key
+from rescue_dashboard.domain import matches
+
+def dataset(count=12000):
+    breeds=[&#x27;Labrador Retriever Mix&#x27;,&#x27;German Shepherd&#x27;,&#x27;Rottweiler&#x27;,&#x27;Newfoundland&#x27;,
+            &#x27;Golden Retriever&#x27;,&#x27;Domestic Shorthair&#x27;,&#x27;&#x27;,None,&#x27;Chesapeake Bay Retriever&#x27;,&#x27;Bloodhound&#x27;]
+    records=[]
+    for i in range(count):
+        row={&#x27;_id&#x27;:ObjectId(f&#x27;{i+1:024x}&#x27;),&#x27;animal_id&#x27;:f&#x27;TEST{i:06}&#x27;, &#x27;name&#x27;:f&#x27;Animal {i//4:05}&#x27;,
+             &#x27;animal_type&#x27;:&#x27;Cat&#x27; if i%10==5 else &#x27;Dog&#x27;, &#x27;breed&#x27;:breeds[i%10],
+             &#x27;sex_upon_outcome&#x27;:&#x27;Intact Female&#x27; if (i//10)%2==0 else &#x27;Intact Male&#x27;,
+             &#x27;age_upon_outcome_in_weeks&#x27;:(i*17)%400, &#x27;location_lat&#x27;:30.0,&#x27;location_long&#x27;:-97.0,
+             &#x27;private_note&#x27;:&#x27;Synthetic field omitted by projection. &#x27;*8}
+        if i%31==0:row.pop(&#x27;breed&#x27;)
+        records.append(row)
+    return records
+
+def timed(operation):
+    operation()  # One warm-up, followed by ten measured identical operations.
+    durations=[]
+    for _ in range(10):
+        start=time.perf_counter_ns()
+        operation()
+        durations.append((time.perf_counter_ns()-start)/1e6)
+    return {&#x27;runs_ms&#x27;:durations,&#x27;median_ms&#x27;:statistics.median(durations)}
+
+def sorted_docs(documents,sort):
+    documents=list(documents)
+    for key,direction in reversed(sort):
+        documents.sort(key=lambda r:fixture_sort_key(r.get(key)),reverse=direction==-1)
+    return documents
+
+def explain(collection,request,paged=True):
+    command={&#x27;find&#x27;:collection.name,&#x27;filter&#x27;:request.query,&#x27;sort&#x27;:dict(request.sort),
+             &#x27;projection&#x27;:PROJECTION,&#x27;maxTimeMS&#x27;:10000}
+    if paged:command.update(skip=request.offset,limit=request.size)
+    raw=collection.database.command(&#x27;explain&#x27;,command,verbosity=&#x27;executionStats&#x27;)
+    stats=raw[&#x27;executionStats&#x27;]
+    return {&#x27;winningPlan&#x27;:raw[&#x27;queryPlanner&#x27;][&#x27;winningPlan&#x27;],
+            **{k:stats[k] for k in [&#x27;nReturned&#x27;,&#x27;executionTimeMillis&#x27;,&#x27;totalKeysExamined&#x27;,&#x27;totalDocsExamined&#x27;]}}
+
+def explain_full(collection,request):
+    raw=collection.database.command(&#x27;explain&#x27;,{&#x27;find&#x27;:collection.name,&#x27;filter&#x27;:request.query,
+                                               &#x27;maxTimeMS&#x27;:10000},verbosity=&#x27;executionStats&#x27;)
+    stats=raw[&#x27;executionStats&#x27;]
+    return {&#x27;winningPlan&#x27;:raw[&#x27;queryPlanner&#x27;][&#x27;winningPlan&#x27;],
+            **{k:stats[k] for k in [&#x27;nReturned&#x27;,&#x27;executionTimeMillis&#x27;,&#x27;totalKeysExamined&#x27;,&#x27;totalDocsExamined&#x27;]}}
+
+def run(output,uri,count):
+    report={&#x27;timestamp_utc&#x27;:datetime.now(timezone.utc).isoformat(),
+            &#x27;status&#x27;:&#x27;not_run&#x27;,&#x27;dataset&#x27;:&#x27;deterministic synthetic records, not shelter data&#x27;,
+            &#x27;record_count&#x27;:count,&#x27;timing_protocol&#x27;:&#x27;one warm-up and ten timed runs per scenario&#x27;,
+            &#x27;production_database_tested&#x27;:False}
+    client=None
+    created=False
+    name=&#x27;cs499_verify_&#x27;+uuid.uuid4().hex
+    try:
+        if not uri:
+            report[&#x27;reason&#x27;]=&#x27;RESCUE_TEST_MONGODB_URI not configured&#x27;
+            return report
+        settings=Settings(uri,name,&#x27;animals&#x27;,10000)
+        settings.validate()
+        client=MongoClient(uri,serverSelectionTimeoutMS=3000,connectTimeoutMS=3000,socketTimeoutMS=15000)
+        client.admin.command(&#x27;ping&#x27;)
+        report[&#x27;server_version&#x27;]=client.server_info()[&#x27;version&#x27;]
+        db=client[name]
+        coll=db.create_collection(&#x27;animals&#x27;,validator=schema_validator(),validationAction=&#x27;error&#x27;)
+        created=True
+        docs=dataset(count)
+        coll.insert_many(docs)
+        report[&#x27;snapshot_sha256&#x27;]=hashlib.sha256(json.dumps(docs,default=str,sort_keys=True).encode()).hexdigest()
+        report[&#x27;baseline_indexes&#x27;]=list(coll.list_indexes())
+        report[&#x27;baseline_index_bytes&#x27;]=db.command(&#x27;collStats&#x27;,&#x27;animals&#x27;)[&#x27;totalIndexSize&#x27;]
+        # Exercise write operations only on a synthetic sentinel in this new DB.
+        sentinel={&#x27;_id&#x27;:&#x27;sentinel&#x27;,&#x27;name&#x27;:&#x27;Before&#x27;}
+        assert coll.insert_one(sentinel).inserted_id==&#x27;sentinel&#x27;
+        assert coll.update_one({&#x27;_id&#x27;:&#x27;sentinel&#x27;},{&#x27;$set&#x27;:{&#x27;name&#x27;:&#x27;After&#x27;}}).modified_count==1
+        assert coll.find_one({&#x27;_id&#x27;:&#x27;sentinel&#x27;})[&#x27;name&#x27;]==&#x27;After&#x27;
+        assert coll.delete_one({&#x27;_id&#x27;:&#x27;sentinel&#x27;}).deleted_count==1
+        try:
+            coll.insert_one({&#x27;_id&#x27;:&#x27;invalid&#x27;,&#x27;age_upon_outcome_in_weeks&#x27;:&#x27;not numeric&#x27;})
+        except PyMongoError as exc:
+            assert getattr(exc,&#x27;code&#x27;,None)==121
+        else:
+            raise AssertionError(&#x27;Schema validator accepted an invalid age.&#x27;)
+        report[&#x27;schema_rejection_verified&#x27;]=True
+        report[&#x27;fixture_crud_verified&#x27;]=True
+        repo=MongoRepository(settings,client_factory=lambda *a,**kw:client)
+        scenarios=[]
+        for category in [&#x27;all&#x27;,&#x27;water&#x27;,&#x27;mountain&#x27;,&#x27;disaster&#x27;]:
+            expected=[r for r in docs if matches(r,category)]
+            counts=Counter((r.get(&#x27;breed&#x27;) or &#x27;&#x27;).strip() or &#x27;Unknown&#x27; for r in expected)
+            for field in [&#x27;age_upon_outcome_in_weeks&#x27;,&#x27;name&#x27;]:
+                for page in sorted({1,max(1,(len(expected)+9)//10)}):
+                    req=PageRequest(category,page,10,sort_by=[{&#x27;column_id&#x27;:field,&#x27;direction&#x27;:&#x27;asc&#x27;}])
+                    expected_ids=[str(r[&#x27;_id&#x27;]) for r in sorted_docs(expected,req.sort)[req.offset:req.offset+req.size]]
+                    result=repo.page(req)
+                    assert [r[&#x27;id&#x27;][4:] for r in result.rows]==expected_ids
+                    assert result.total==len(expected) and repo.summary(req)==dict(sorted(counts.items(),key=lambda x:(-x[1],x[0])))
+                    scenarios.append((req,expected_ids))
+        # Fixed-snapshot traversal catches boundary gaps and duplicates.
+        all_ids=[]
+        for page in range(1,(count+99)//100+1):
+            all_ids.extend(r[&#x27;id&#x27;] for r in repo.page(PageRequest(page=page,size=100)).rows)
+        assert len(all_ids)==len(set(all_ids))==count
+        assert repo.page(PageRequest(page=(count+99)//100+1,size=100)).rows==[]
+        assert repo.page(PageRequest(filters=&#x27;{name} eq &quot;nonexistent&quot;&#x27;)).total==0
+        assert repo.summary(PageRequest(filters=&#x27;{name} eq &quot;nonexistent&quot;&#x27;))=={}
+        typed=PageRequest(filters=&#x27;{animal_type} eq &quot;Dog&quot; &amp;&amp; {age_upon_outcome_in_weeks} &gt;= 26&#x27;)
+        assert repo.page(typed).total==sum(r[&#x27;animal_type&#x27;]==&#x27;Dog&#x27; and r[&#x27;age_upon_outcome_in_weeks&#x27;]&gt;=26 for r in docs)
+        assert len(repo.by_ids([&#x27;oid:&#x27;+str(docs[0][&#x27;_id&#x27;])]))==1
+        report[&#x27;correctness_scenarios&#x27;]=len(scenarios)
+        report[&#x27;benchmarks&#x27;]=[]
+        for req,expected_ids in scenarios:
+            def full():
+                result=sorted_docs(coll.find(req.query).max_time_ms(10000),req.sort)[req.offset:req.offset+req.size]
+                assert [str(r[&#x27;_id&#x27;]) for r in result]==expected_ids
+                return result
+            def paged():
+                result=list(coll.find(req.query,PROJECTION).sort(req.sort).skip(req.offset).limit(req.size).max_time_ms(10000))
+                assert [str(r[&#x27;_id&#x27;]) for r in result]==expected_ids
+                return result
+            report[&#x27;benchmarks&#x27;].append({&#x27;category&#x27;:req.category,&#x27;page&#x27;:req.page,&#x27;sort&#x27;:req.sort,
+                &#x27;expected_ids&#x27;:expected_ids,&#x27;full_fetch_python_sort_slice&#x27;:timed(full),
+                &#x27;explain_full_fetch&#x27;:explain_full(coll,req),
+                &#x27;paged_baseline&#x27;:timed(paged),&#x27;explain_baseline&#x27;:explain(coll,req)})
+        apply_candidate_index(coll)
+        report[&#x27;candidate_indexes&#x27;]=list(coll.list_indexes())
+        for (req,expected_ids),row in zip(scenarios,report[&#x27;benchmarks&#x27;]):
+            def indexed():
+                result=list(coll.find(req.query,PROJECTION).sort(req.sort).skip(req.offset).limit(req.size).max_time_ms(10000))
+                assert [str(r[&#x27;_id&#x27;]) for r in result]==expected_ids
+            row[&#x27;paged_candidate&#x27;]=timed(indexed)
+            row[&#x27;explain_candidate&#x27;]=explain(coll,req)
+            row[&#x27;full_dashboard_reads_candidate&#x27;]=timed(lambda:(repo.page(req),repo.summary(req)))
+        report[&#x27;index_bytes&#x27;]=db.command(&#x27;collStats&#x27;,&#x27;animals&#x27;)[&#x27;totalIndexSize&#x27;]
+        report[&#x27;status&#x27;]=&#x27;passed&#x27;
+        report[&#x27;limitations&#x27;]=[&#x27;Synthetic workload only; no production performance claim.&#x27;,
+            &#x27;Numbered paging uses skip; concurrent writes can shift pages.&#x27;,
+            &#x27;Timed full-fetch baseline sorts in Python; it reproduces retrieval volume, not notebook rendering.&#x27;,
+            &#x27;Page-only timing excludes count and aggregation; complete database-read timing is separate.&#x27;,
+            &#x27;Fixed scenario order and warm caches do not constitute a production load test.&#x27;]
+    except (PyMongoError,OSError,ValueError) as exc:
+        report[&#x27;status&#x27;]=&#x27;blocked&#x27; if not created else &#x27;failed&#x27;
+        report[&#x27;reason&#x27;]=type(exc).__name__
+    except AssertionError:
+        report[&#x27;status&#x27;]=&#x27;failed&#x27;
+        report[&#x27;reason&#x27;]=&#x27;Correctness assertion failed; do not claim benchmark success.&#x27;
+        raise
+    finally:
+        if client is not None:
+            if created:
+                try:
+                    client.drop_database(name)
+                    report[&#x27;temporary_database_removed&#x27;]=True
+                except PyMongoError:
+                    report[&#x27;temporary_database_removed&#x27;]=False
+                    report[&#x27;temporary_database&#x27;]=name
+            client.close()
+        output.parent.mkdir(parents=True,exist_ok=True)
+        output.write_text(json.dumps(report,default=str,indent=2)+&#x27;\n&#x27;)
+    return report
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(&#x27;--output&#x27;,type=Path,default=Path(&#x27;docs/live-results.json&#x27;))
+    parser.add_argument(&#x27;--records&#x27;,type=int,default=12000)
+    args=parser.parse_args()
+    if not 100&lt;=args.records&lt;=100000:parser.error(&#x27;--records must be between 100 and 100000&#x27;)
+    report=run(args.output,os.getenv(&#x27;RESCUE_TEST_MONGODB_URI&#x27;,&#x27;&#x27;),args.records)
+    print(json.dumps({&#x27;status&#x27;:report[&#x27;status&#x27;],&#x27;reason&#x27;:report.get(&#x27;reason&#x27;),&#x27;output&#x27;:str(args.output)}))
+    return 0 if report[&#x27;status&#x27;]==&#x27;passed&#x27; else 2
+
+if __name__==&#x27;__main__&#x27;:raise SystemExit(main())
+</code></pre></details></section>
+<section class="card"><h2>Project downloads</h2><div class="actions"><a class="button" href="downloads/Joshua_Kelly_Enhancement_Three_Source.zip">Download source and tests (ZIP)</a><a class="button secondary" href="downloads/Joshua_Kelly_Enhancement_Three_Narrative.docx">Download narrative (Word)</a></div><a href="downloads/Enhancement_Three_SHA256SUMS.txt">SHA-256 checksums for both downloads</a></section></main><footer>Joshua Kelly · Computer Science · Software Engineering<br><a href="https://github.com/joshuamkelly/joshuamkelly.github.io">Portfolio repository on GitHub</a></footer></body></html>

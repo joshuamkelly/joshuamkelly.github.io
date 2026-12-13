@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Controlled results, query trade-offs and the remaining live MongoDB checks."><title>Database Design and Verification | Joshua Kelly</title><link rel="stylesheet" href="assets/site.css"></head>
+<body class="database"><a class="skip" href="#main">Skip to main content</a>
+<header><p class="eyebrow">Joshua Kelly · CS 499 · Enhancement Three</p><h1>Database Design and Verification</h1><p class="lead">Controlled results, query trade-offs and the remaining live MongoDB checks.</p></header>
+<nav aria-label="Portfolio navigation"><div class="nav-inner"><a href="index.html">Portfolio home</a><a href="enhancement-one.html">Software engineering</a><a href="enhancement-two.html">Algorithms</a><a href="enhancement-three.html">Databases</a></div></nav>
+<nav aria-label="Enhancement Three navigation"><div class="nav-inner"><a href="enhancement-three.html">Project overview</a><a href="enhancement-three-narrative.html">Narrative</a><a href="enhancement-three-source.html">Original and enhanced code</a><a href="enhancement-three-technical.html" aria-current="page">Technical evidence</a></div></nav>
+<main id="main"><section class="card"><h2>What the tests establish</h2><p><strong>129 passed, 2 skipped, 16 warnings.</strong> The controlled suite checks the five rescue presets against the original notebook, exercises Dash callbacks in process and checks calls to the MongoDB driver using test doubles. The two opt-in tests require a live MongoDB instance and a running dashboard.</p>
+<div class="table-wrap" role="region" aria-label="Synthetic measurements" tabindex="0"><table><caption>Normalized JSON from the same 12,000 synthetic animals</caption><thead><tr><th scope="col">Output</th><th scope="col">Coverage</th><th scope="col">Bytes</th></tr></thead><tbody>
+<tr><th scope="row">Full table</th><td>12,000 rows</td><td>3,485,602</td></tr><tr><th scope="row">First page</th><td>10 rows</td><td>2,895</td></tr><tr><th scope="row">Breed totals</th><td>12,000 animals</td><td>207</td></tr></tbody></table></div>
+<p>The measurement excludes transport overhead and compression. A short page can still require a large scan, especially at deep offsets. The count and chart also require work across the matching set.</p></section>
+<section class="note"><h2>Live verification remains open</h2><p>The recorded connection attempt ended in <code>ServerSelectionTimeoutError</code>. The candidate index orders sex, age in weeks and unique ID. It may help an age sort within a sex filter, while a name sort may still require a separate sort.</p><p>Index creation, execution plans, server-side aggregation results, permissions and query times remain unverified. The isolated runner in <code>scripts/verify_live.py</code> is designed to compare plans and timings before and after indexing on synthetic records.</p></section>
+<section><h2>Design decisions and course outcomes</h2>
+<h3>Outcome 3 · Evaluate trade-offs</h3><p>Sorting by ID after the selected field resolves ties. A bounded page limits row output, while exact counts and aggregation keep navigation and the chart meaningful. Separate reads can disagree if records change between queries.</p>
+<h3>Outcome 4 · Apply database tools</h3><p>PyMongo projects the required fields and applies sort, skip and limit. The chart groups missing, blank and non-text breeds under “Unknown” so the totals include those animals.</p>
+<h3>Outcome 5 · Validate requests</h3><p>The server accepts only approved fields and operators, caps requests at 100 rows and rejects invalid IDs. A database outage produces a different response from an empty search. The dashboard has no built-in user authentication.</p></section>
+<section><h2>Documentation and test evidence</h2><p>Extract the ZIP and follow the README in the enhanced directory. Keep the baseline folder beside it for the notebook regression tests. The records below retain their original dates and results.</p><details><summary>enhanced/README.md</summary><pre tabindex="0" role="region" aria-label="enhanced/README.md"><code># Animal Rescue Dashboard database enhancement
+
+Joshua Kelly | CS 499 Module Five, Milestone Four | Enhancement Three | 2026-11-28
+
+This application adds bounded MongoDB retrieval, server-side paging/sorting,
+restricted typed filters, full-match breed aggregation, projected reads, and
+bounded comparison lookups to Enhancement One. Original rescue presets,
+map selection, highlighting, session shortlists, and comparison remain available.
+
+## Verified status
+
+129 controlled tests passed; live integration and browser workflow tests skipped.
+An actual localhost MongoDB attempt ended with ServerSelectionTimeoutError.
+The initial socket probe was denied with EPERM. No live pipeline, index creation,
+read-account privileges, or database benchmark was successfully verified.
+The candidate index and isolated benchmark runner are implemented, with execution
+and the index-retention decision pending a usable connection.
+
+## Run
+
+Python 3.10 or later. From this enhanced directory:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+RESCUE_DEMO=1 .venv/bin/python -m rescue_dashboard.app
+```
+
+Open http://127.0.0.1:8050. Synthetic mode is explicitly labeled, never a silent
+fallback. For real data, set MONGODB_URI securely in the environment and
+RESCUE_DEMO=0. Optional settings: MONGODB_DATABASE (aac), MONGODB_COLLECTION
+(animals), MONGODB_TIMEOUT_MS (3000). Remote URIs require validated TLS. Use a
+collection-scoped read account. The app binds to loopback without debug mode.
+It has no user authentication; the configured collection is the permitted scope.
+
+## Use
+
+The table shows ten rows per page. Filter/sort changes reset the page; changing
+rescue category also clears table filters and sorting. One approved sort column
+is followed by unique _id to resolve ties. The chart counts all matches, including
+other pages. Page changes clear selection, while shortlist entries persist.
+
+Text columns support contains, eq, ne. Numeric columns support =, !=, &gt;, &gt;=, &lt;,
+&lt;= (also eq/ne/gt/ge/lt/le). Example expressions:
+
+```text
+{name} contains &quot;River&quot;
+{animal_type} eq &quot;Dog&quot; &amp;&amp; {age_upon_outcome_in_weeks} &gt;= 26
+```
+
+Only AND is supported, at most eight conditions, with 100-character text values
+and a 2048-character expression limit. Regex characters are literal text.
+Numeric comparisons require finite values. Missing fields do not match ne.
+Raw MongoDB JSON, OR, nested paths, and unknown fields/operators are rejected.
+
+## Verification
+
+```sh
+.venv/bin/python -m pytest -q
+.venv/bin/python scripts/measure_payload.py
+```
+
+For live testing, explicitly set RESCUE_TEST_MONGODB_URI to a disposable test
+server account allowed to create/drop test databases, then run:
+
+```sh
+.venv/bin/python scripts/verify_live.py --output docs/live-results-new.json
+```
+
+This writes only to a newly generated cs499_verify_ database, seeds synthetic
+records, checks correctness and fixture CRUD/schema rejection, records indexes,
+benchmarks full-fetch/paged reads, creates the candidate index, captures plans,
+and removes only that temporary database. It never uses the application&#x27;s DB.
+Exit 0 means success; exit 2 means not run, blocked, or failed. Inspect status and
+cleanup fields. Preserve the historical result before recording a new run.
+
+For browser testing, run the demo app, install Playwright Chromium, set
+RESCUE_BROWSER_URL=http://127.0.0.1:8050, and run pytest -m browser. This adapted
+workflow was not executed here. In-process HTTP callback tests did execute.
+
+scripts/manage_indexes.py lists indexes by default. --apply-candidate explicitly
+creates rescue_sex_age_id without dropping existing indexes. Use separate
+operator credentials after evaluating the workload. The app never creates
+indexes, validators, or users automatically. See docs for design and evidence.
+</code></pre></details><details><summary>enhanced/docs/ORIGINAL_VERSUS_ENHANCED.md</summary><pre tabindex="0" role="region" aria-label="enhanced/docs/ORIGINAL_VERSUS_ENHANCED.md"><code># Original versus enhanced analysis
+
+| Concern | Original CS 340 | Enhancement One | Enhancement Three |
+|---|---|---|---|
+| Read | list(find(query)) | Full list normalized in repository | Projected page with sort, skip, limit |
+| Navigation | Ten rows after full fetch | Native browser paging | Server paging and count |
+| Breed chart | Browser records | Client-filtered rows | Aggregation across all matches |
+| Selection | Row positions for map | Stable IDs and shortlist | Stable IDs and current-page validation |
+| Comparison reads | No shortlist | Reads full collection | At most 21 requested IDs |
+| Filtering | Rescue presets | Presets/native table filters | Same presets and restricted typed predicates |
+| Sorting | Browser | Browser | Approved field plus unique ID |
+| Indexing | No creation code found | Deferred | Candidate/tool implemented; live benefit unknown |
+| Errors | Prints driver error, returns empty | Sanitized failure | Invalid, unavailable, and empty distinguished |
+| Credentials | Notebook literals | Environment | Environment plus remote TLS checks |
+| Write surface | CRUD module | Read-only repository | Read-only app, separate operator tools |
+
+baseline/original retains the original CRUD module byte-for-byte and the existing
+credential-redacted notebook from the Enhancement One submission. Its
+REDACTIONS.json documents those prior notebook changes. Untouched local originals
+remain in coursework directories. baseline/enhancements/01_Software_Engineering
+preserves completed Enhancement One source and historical development records.
+Those historical results are not evidence of new database functionality.
+
+The enhanced repository replaces the dashboard read path. Fixture-runner CRUD
+operations verify setup and cleanup on synthetic records only; they do not
+constitute a newly implemented CRUD user interface or redesigned write API.
+</code></pre></details><details><summary>enhanced/docs/DATABASE_DESIGN.md</summary><pre tabindex="0" role="region" aria-label="enhanced/docs/DATABASE_DESIGN.md"><code># Database design and plan alignment
+
+The submitted Module One plan is the scope authority; the official Milestone
+Four rubric governs deliverables. Database targets are Outcomes 3, 4, and 5.
+
+## Retrieval and aggregation
+
+Dash zero-based page state becomes a validated one-based PageRequest. Server code
+combines unchanged rescue presets with restricted typed predicates. The repository
+uses a fixed projection, sort, skip, limit, and max_time_ms. A separate exact count
+supports navigation. The same match feeds an aggregation that groups by trimmed
+breed and sorts by descending count then breed. Missing, null, blank, or non-string
+breeds use Unknown. The browser receives one page plus counts across all matches.
+
+Pages must be integers &gt;= 1; sizes are 1..100, with a maximum offset of 1,000,000.
+The UI uses ten rows. Invalid requests return empty data and an explicit error.
+Unavailability is distinct from no matches. Comparisons fetch at most 21 IDs
+(20 retained and one selected); adding also re-queries the current page. Browser
+attributes are not trusted. Original CRUD write operations are not redesigned.
+
+The original source confirms age_upon_outcome_in_weeks. The plan&#x27;s index sentence
+misspelled it age_upoon_outcome_in_weeks; implementation uses the actual field.
+No full shelter export was available for data-type profiling. The proposed
+validator is used only in the isolated live runner, never on existing records.
+
+## Candidate index and decision
+
+Candidate: sex_upon_outcome ASC, age_upon_outcome_in_weeks ASC, _id ASC.
+This follows the plan: equality on sex precedes the age range and ascending age
+sort. The unique ID resolves ties. Case-insensitive substring breed matching and
+animal_type remain residual predicates, so many documents may still be examined.
+Name sorting or unrestricted searches may not benefit. Descending age with
+ascending ID is not the full reverse of the index and may need an explicit sort.
+No hint forces the candidate; explain records the optimizer&#x27;s actual choice.
+
+Creation was not reached because the live connection failed. Existing production
+indexes are unknown. There is no supported index-retention decision yet. The
+runner records baseline/candidate index sizes and plans; write overhead is not
+benchmarked. Evaluate actual benefit against storage and maintenance cost.
+
+## Complexity and trade-offs
+
+Let N be collection size, M matches, P page size, S offset, and B breed groups.
+Original list materialization and table output are O(M). Enhanced table
+materialization and output are O(P); fixed projection limits transferred fields.
+This does not establish O(P) database work. A suitable matching/sorting index can
+visit roughly O(S+P) qualifying entries after locating a range, but residual
+predicates may require more examination. Without a suitable index, MongoDB may
+scan O(N) records and sort matches. A full comparison sort is O(M log M), though
+sort/limit can use top-k optimizations. Exact counts still inspect matching data
+or indexes. Grouping processes M matches, stores O(B) state, and sorts B groups
+in O(B log B); the summary transfers O(B) counts.
+
+The callback currently repeats page, count, and aggregation reads on page changes.
+This is simple and fresh, but summaries can dominate total time. The benchmark
+separates page-only timing from complete database-read timing. Caching would need
+an invalidation policy and is outside this implementation.
+
+Numbered pages preserve random access but late offsets scan past earlier entries.
+Cursor paging may improve deep traversal while changing navigation and requiring
+compound cursor values for permitted sorts. Early/late-page measurements remain
+pending, so numbered paging is retained without claiming optimal performance.
+
+## Consistency and data quality
+
+Unique-ID sorting is deterministic on a fixed snapshot. Separate page, count,
+and aggregation commands are not atomic. Concurrent writes can shift pages or
+change totals; snapshot isolation is not claimed. Benchmark records stay fixed.
+
+Typed table filters exclude arrays and nonmatching scalar types. The candidate
+schema allows text/null and numeric double/int/long/null; numeric strings require
+an explicit migration. Audit existing data before applying a validator. Fixture
+mode implements a scalar subset and cannot verify MongoDB collation, Unicode
+matching, BSON ordering, aggregation execution, or planner behavior.
+
+## Technical references
+
+- https://www.mongodb.com/docs/manual/reference/method/cursor.skip/
+- https://www.mongodb.com/docs/manual/reference/method/cursor.sort/
+- https://www.mongodb.com/docs/manual/reference/explain-results/
+- https://www.mongodb.com/docs/v8.0/core/query-optimization/
+- https://dash.plotly.com/datatable/callbacks
+
+These describe APIs; recorded test outputs establish what actually ran.
+</code></pre></details><details><summary>enhanced/docs/SECURITY.md</summary><pre tabindex="0" role="region" aria-label="enhanced/docs/SECURITY.md"><code># Database security and configuration
+
+A read-only repository does not prove the MongoDB account has read-only privileges.
+No account privilege checks succeeded in this run. Use a dedicated account limited
+to find on the configured collection. An administrator can provision a role with:
+
+```javascript
+db.createRole({
+  role: &quot;rescueDashboardReader&quot;,
+  privileges: [{resource: {db: &quot;aac&quot;, collection: &quot;animals&quot;}, actions: [&quot;find&quot;]}],
+  roles: []
+})
+```
+
+This command was not executed. Grant the role to the application account with a
+securely entered password. Provisioning/rotation are operator actions. Index and
+schema operations and fixture testing need separate credentials with broader
+rights. Do not use them for the dashboard.
+
+Approved fields/operators, escaped literal regex values, bounded page sizes and
+offsets, expression/condition limits, and typed IDs restrict query construction.
+Raw query JSON is rejected. Fixed projection excludes unrelated fields; trusted
+records supply comparison attributes. Settings repr hides the URI and user-facing
+messages suppress raw driver exceptions. No raw animal records or credentials
+are written to application logs. Benchmark logs contain synthetic IDs only.
+
+Remote MongoDB connections require TLS and reject certificate/hostname bypasses.
+Loopback development connections may omit TLS. Connection/socket timeouts and
+operation time limits bound individual calls. They do not implement rate limiting.
+The app binds to loopback with debug disabled and has no login or per-user database
+authorization. All users share the configured collection scope. Browser session
+storage is not an access-control boundary. Public deployment needs separate
+application authentication and operational controls.
+
+Startup never changes indexes, schema, users, or existing data. The proposed
+schema is used only on fresh isolated test collections. Existing shelter data
+requires auditing first. The live runner writes only to its generated database,
+reports cleanup, and never drops an application database.
+</code></pre></details><details><summary>enhanced/docs/TEST_RESULTS.md</summary><pre tabindex="0" role="region" aria-label="enhanced/docs/TEST_RESULTS.md"><code># Actual verification results
+
+Development date: November 28, 2026, America/New_York. Machine logs retain UTC
+November 29 timestamps.
+
+| Check | Actual result |
+|---|---|
+| Preserved Enhancement One suite | 61 passed, 2 skipped |
+| Enhanced suite | 129 passed, 2 skipped |
+| In-process Dash HTTP callbacks | Passed in enhanced suite |
+| Original preset regression | All five categories match notebook definitions |
+| Controlled paging | First/last/partial/empty/beyond-end, ties, no gaps/duplicates passed |
+| Controlled summary | Full-match totals and Unknown cases passed |
+| Driver contract | Projection, sort, skip, limit, count, pipeline and ID bounds passed |
+| Invalid requests | Hostile page/filter/sort/ID inputs rejected |
+| Error handling | Controlled failures distinguish outage from empty without leaking secrets |
+| Actual live attempt | Blocked: ServerSelectionTimeoutError |
+| Browser workflow | Not executed; local networking blocked, no URL configured |
+
+Controlled tests execute Python logic and real Dash/Flask HTTP dispatch with
+fixtures and mocked driver boundaries. They do not execute MongoDB pipelines,
+validate server plans, or verify browser event sequencing. See controlled-tests.txt,
+controlled-tests.xml and live-results.json. MongoDB 8.0.34 is installed, but the
+raw localhost probe returned PermissionError (EPERM), followed by the actual
+PyMongo timeout. No test database, index, schema, or account was changed.
+
+## Measured output volume
+
+scripts/measure_payload.py used 12,000 deterministic synthetic records:
+
+| Output | Measured quantity |
+|---|---:|
+| Original table | 12,000 rows |
+| Enhanced page | 10 rows |
+| Original normalized JSON | 3,485,602 bytes |
+| Enhanced normalized JSON | 2,895 bytes |
+| Breed-summary JSON | 207 bytes |
+| Sum of breed counts | 12,000 |
+
+Compact UTF-8 JSON lengths exclude HTTP, Dash metadata, compression, and database
+protocol overhead. This verifies output volume, not latency or index speedup.
+
+## Live protocol prepared for execution
+
+The runner creates/hashes a deterministic snapshot, records indexes, checks
+expected page IDs and independently counted breeds, traverses all pages, and
+measures one warm-up plus ten timed runs for each preset, age/name sort, and
+first/last page. It compares full-fetch plus Python sort/slice with projected
+paged reads before/after the candidate index. executionStats records plans,
+returned rows, keys/documents examined, and server milliseconds. Full page/count/
+summary timing is separate. Exact runs and medians are retained. No database
+benchmark values were produced here. The live/browser scripts remain unverified.
+
+## Development corrections and environment
+
+Initial test collection found a decorator syntax error. After correction, five
+inherited tests still called the removed full-fetch API. Their calls were changed
+to bounded pages while retaining original expected IDs and shortlist assertions.
+The subsequent run passed. Original coursework and baseline tests were not edited.
+
+Python 3.10.13; Dash 4.5.0; dash-leaflet 1.0.15; PyMongo 4.18.3; pytest 9.2.0;
+Playwright 1.65.2. Pinned requirements match these installed packages. Dash table
+deprecation and pytest-plugin warnings appeared. No dependency migration occurred.
+</code></pre></details><details><summary>records/final_verification/enhanced-tests.txt</summary><pre tabindex="0" role="region" aria-label="records/final_verification/enhanced-tests.txt"><code>......s.....................................s........................... [ 54%]
+...........................................................              [100%]
+=============================== warnings summary ===============================
+enhancements/01_Software_Engineering/.venv/lib/python3.10/site-packages/dash/testing/plugin.py:104
+  {TEST_ENVIRONMENT}/lib/python3.10/site-packages/dash/testing/plugin.py:104: PytestRemovedIn10Warning: The hookimpl pytest_addhooks uses old-style configuration options (marks or attributes).
+  Please use the pytest.hookimpl(tryfirst=True) decorator instead
+   to configure the hooks.
+   See https://docs.pytest.org/en/latest/deprecations.html#configuring-hook-specs-impls-using-markers
+    @pytest.mark.tryfirst
+
+tests/test_app.py: 15 warnings
+  {TEST_ENVIRONMENT}/lib/python3.10/site-packages/dash/development/base_component.py:159: DeprecationWarning: 
+  The dash_table.DataTable will be removed from the builtin dash components in a future major version.
+  We recommend using dash-ag-grid as a replacement. Install with `pip install dash[ag-grid]`.
+  
+    self._validate_deprecation()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+129 passed, 2 skipped, 16 warnings in 0.33s
+</code></pre></details><details><summary>enhanced/docs/payload-results.json</summary><pre tabindex="0" role="region" aria-label="enhanced/docs/payload-results.json"><code>{
+  &quot;scope&quot;: &quot;Controlled synthetic fixture output volume; no MongoDB connection or timing.&quot;,
+  &quot;record_count&quot;: 12000,
+  &quot;original_table_rows&quot;: 12000,
+  &quot;enhanced_table_rows&quot;: 10,
+  &quot;original_table_json_bytes&quot;: 3485602,
+  &quot;enhanced_table_json_bytes&quot;: 2895,
+  &quot;summary_json_bytes&quot;: 207,
+  &quot;summary_total&quot;: 12000,
+  &quot;database_latency_measured&quot;: false,
+  &quot;index_speedup_measured&quot;: false
+}
+</code></pre></details><details><summary>records/final_verification/live-results.json</summary><pre tabindex="0" role="region" aria-label="records/final_verification/live-results.json"><code>{
+  &quot;timestamp_utc&quot;: &quot;2026-11-29T19:39:04.551143+00:00&quot;,
+  &quot;status&quot;: &quot;blocked&quot;,
+  &quot;dataset&quot;: &quot;deterministic synthetic records, not shelter data&quot;,
+  &quot;record_count&quot;: 12000,
+  &quot;timing_protocol&quot;: &quot;one warm-up and ten timed runs per scenario&quot;,
+  &quot;production_database_tested&quot;: false,
+  &quot;reason&quot;: &quot;ServerSelectionTimeoutError&quot;
+}
+</code></pre></details></section>
+<section class="card"><h2>Project downloads</h2><div class="actions"><a class="button" href="downloads/Joshua_Kelly_Enhancement_Three_Source.zip">Download source and tests (ZIP)</a><a class="button secondary" href="downloads/Joshua_Kelly_Enhancement_Three_Narrative.docx">Download narrative (Word)</a></div><a href="downloads/Enhancement_Three_SHA256SUMS.txt">SHA-256 checksums for both downloads</a></section></main><footer>Joshua Kelly · Computer Science · Software Engineering<br><a href="https://github.com/joshuamkelly/joshuamkelly.github.io">Portfolio repository on GitHub</a></footer></body></html>
