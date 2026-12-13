@@ -9,3 +9,5 @@ main a[href^="artifacts/"]{overflow-wrap:anywhere}
 .database .card>:last-child{margin-bottom:0}
 .database .cover{padding-bottom:1rem;border-bottom:1px solid #cbd7de}
 .database .cover p{margin:.1rem 0}
+
+h1,h2,h3,main a,.card,article,td,th,summary{overflow-wrap:anywhere}.card>:first-child{margin-top:0}.cover p{margin:.15rem 0}.cover{padding-bottom:1rem;border-bottom:1px solid #cbd7de}#reflection{scroll-margin-top:1rem}

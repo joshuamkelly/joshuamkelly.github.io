@@ -1,28 +1,17 @@
-# Joshua Kelly Computer Science ePortfolio
+# Joshua Kelly | Computer Science ePortfolio
 
-Existing GitHub Pages site: https://joshuamkelly.github.io/
+[Open the portfolio](https://joshuamkelly.github.io/) · [Professional self-assessment](self-assessment.html) · [Narrated code review](https://youtu.be/acoOXnWhke8)
 
-Start with [the home page](index.html) and [Enhancement One](enhancement-one.html). The portfolio presents source and documentation; it does not host a running Python/Dash/MongoDB service.
+The code review introduces the original projects. Each enhancement includes its narrative, source, technical notes and downloads.
 
-## Structure
+| Area | Project | Narrative |
+| --- | --- | --- |
+| Software design and engineering | [Animal Shelter Dashboard](enhancement-one.html) | [Comparison workflow](narrative.html) |
+| Algorithms and data structures | [Course Adviser](enhancement-two.html) | [Prerequisite planning](enhancement-two-narrative.html) |
+| Databases | [Animal Shelter Dashboard](enhancement-three.html) | [MongoDB retrieval and reporting](enhancement-three-narrative.html) |
 
-- `index.html`: portfolio overview and existing capstone sections.
-- `enhancement-one.html`: original purpose, changes, demonstration, outcomes, and resources.
-- `narrative.html`: unchanged completed narrative text.
-- `source.html`: readable original and enhanced Python source.
-- `technical.html`: setup, architecture, limitations, and current verification.
-- `publication-notes.html`: provenance and historical-record context.
-- `assets/site.css`: shared responsive stylesheet.
-- `artifacts/enhancement-one/`: audited original publication copies, complete enhanced application, tests, synthetic data, and historical technical records.
-- `downloads/`: source ZIP, unchanged Word narrative, and SHA-256 checksums.
-- `.nojekyll`: serve the prepared static files directly.
+[Word documents and source archives](downloads/) · [SHA-256 checksums](downloads/Portfolio_SHA256SUMS.txt) · [Enhancement One publication notes](publication-notes.html)
 
 ## Local preview
 
-Run `python3 -m http.server 8765 --bind 127.0.0.1` from this directory and open http://127.0.0.1:8765/.
-
-For the application, follow [its README](artifacts/enhancement-one/enhancements/01_Software_Engineering/README.md). It runs separately from this website.
-
-## Publication
-
-Retain the existing GitHub Pages deployment from `main`. Review only this site directory for publication, never the parent CS 499 workspace. Original private coursework and other enhancements are outside this directory. See the publication notes for credential redactions and runtime limits.
+Run `python3 -m http.server 8765 --bind 127.0.0.1` from the site directory. Open http://127.0.0.1:8765/ in a browser. The project applications run separately. See each project's technical notes for setup and testing limits.
