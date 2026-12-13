@@ -1,0 +1,159 @@
+{
+  "valid": [
+    "isolated.csv",
+    "chain.csv",
+    "diamond.csv",
+    "disconnected.csv",
+    "large_chain.csv"
+  ],
+  "cycles": [
+    "self_cycle.csv",
+    "pair_cycle.csv",
+    "long_cycle.csv",
+    "disconnected_cycle.csv",
+    "cycle_with_tail.csv"
+  ],
+  "planning_cases": [
+    {
+      "file": "diamond.csv",
+      "completed": [],
+      "available_set": [
+        "A",
+        "Z"
+      ],
+      "remaining_set": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "Z"
+      ],
+      "target": "D",
+      "target_plan_set": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    {
+      "file": "diamond.csv",
+      "completed": [
+        "A"
+      ],
+      "available_set": [
+        "B",
+        "C",
+        "Z"
+      ],
+      "remaining_set": [
+        "B",
+        "C",
+        "D",
+        "Z"
+      ],
+      "target": "D",
+      "target_plan_set": [
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    {
+      "file": "diamond.csv",
+      "completed": [
+        "A",
+        "B"
+      ],
+      "available_set": [
+        "C",
+        "Z"
+      ],
+      "remaining_set": [
+        "C",
+        "D",
+        "Z"
+      ],
+      "target": "D",
+      "target_plan_set": [
+        "C",
+        "D"
+      ]
+    },
+    {
+      "file": "diamond.csv",
+      "completed": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "Z"
+      ],
+      "available_set": [],
+      "remaining_set": [],
+      "target": "D",
+      "target_plan_set": []
+    },
+    {
+      "file": "diamond.csv",
+      "completed": [
+        "B"
+      ],
+      "reject_completed": true,
+      "reason": "A is missing"
+    },
+    {
+      "file": "diamond.csv",
+      "completed": [
+        "MISSING"
+      ],
+      "reject_completed": true,
+      "reason": "unknown ID"
+    },
+    {
+      "file": "diamond.csv",
+      "completed": [
+        "A",
+        "A"
+      ],
+      "available_set": [
+        "B",
+        "C",
+        "Z"
+      ],
+      "remaining_set": [
+        "B",
+        "C",
+        "D",
+        "Z"
+      ],
+      "duplicate_policy": "deduplicate"
+    },
+    {
+      "file": "diamond.csv",
+      "completed": [],
+      "target": "MISSING",
+      "reject_target": true
+    },
+    {
+      "file": "disconnected.csv",
+      "completed": [],
+      "target": "B",
+      "target_plan_set": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "file": "isolated.csv",
+      "completed": [],
+      "target": "A",
+      "target_plan_set": [
+        "A"
+      ]
+    }
+  ],
+  "ordering_rule": "Check uniqueness, exact membership, and every prerequisite before its dependent unless already completed. Do not require one arbitrary topological order.",
+  "target_policy": "Omit already-completed courses. A completed target needs no additional courses.",
+  "status": "Acceptance fixtures; planning behavior is not yet implemented or verified."
+}

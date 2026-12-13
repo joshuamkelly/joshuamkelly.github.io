@@ -1,0 +1,768 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="CS 300 Course Adviser: graph validation and prerequisite planning, by Joshua Kelly."><title>Original and Enhanced Source | Joshua Kelly</title><link rel="stylesheet" href="assets/site.css"></head><body><a class="skip" href="#main">Skip to main content</a><header><p class="eyebrow">Joshua Kelly · CS 499 · Enhancement Two</p><h1>Original and Enhanced Source</h1><p class="lead">Algorithms and Data Structures · C++ Course Adviser</p></header><nav aria-label="Portfolio navigation"><div class="nav-inner"><a href="index.html">Portfolio home</a><a href="enhancement-one.html">Software engineering</a><a href="enhancement-two.html">Algorithms</a><a href="index.html#databases">Databases</a></div></nav><nav aria-label="Enhancement Two navigation"><div class="nav-inner"><a href="enhancement-two.html">Project overview</a><a href="enhancement-two-narrative.html">Narrative</a><a href="enhancement-two-source.html">Original and enhanced code</a><a href="enhancement-two-technical.html">Technical evidence</a></div></nav><main id="main"><section><h2>Read and download the implementation</h2><p>The original and enhanced files are preserved byte for byte. The planning header is included after the Course structure and trim helper in ProjectTwo.cpp; it is not a standalone header.</p></section><section><h2>Original CS 300 application</h2><p><a href="artifacts/enhancement-two/original/CS300_Course_Adviser/Module Seven/Project Two Guidelines and Rubric.html/course_documents/ProjectTwo.cpp" download>Download ProjectTwo.cpp</a></p><details open><summary>Read ProjectTwo.cpp</summary><pre tabindex="0" aria-label="Original CS 300 application source code"><code>#include &lt;iostream&gt;
+#include &lt;fstream&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+#include &lt;algorithm&gt;
+
+using namespace std;
+
+struct Course {
+    string courseNumber;
+    string courseName;
+    vector&lt;string&gt; prerequisites;
+};
+
+void printCourse(const Course&amp; course) {
+    cout &lt;&lt; course.courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; course.courseName &lt;&lt; endl;
+    if (!course.prerequisites.empty()) {
+        cout &lt;&lt; &quot;Prerequisites: &quot;;
+        for (size_t i = 0; i &lt; course.prerequisites.size(); ++i) {
+            cout &lt;&lt; course.prerequisites[i];
+            if (i != course.prerequisites.size() - 1) {
+                cout &lt;&lt; &quot;, &quot;;
+            }
+        }
+        cout &lt;&lt; endl;
+    } else {
+        cout &lt;&lt; &quot;Prerequisites: None&quot; &lt;&lt; endl;
+    }
+}
+
+void loadCourses(const string&amp; fileName, vector&lt;Course&gt;&amp; courseList) {
+    ifstream file(fileName);
+    string line;
+
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string item;
+        vector&lt;string&gt; tokens;
+
+        while (getline(ss, item, &#x27;,&#x27;)) {
+            tokens.push_back(item);
+        }
+
+        if (tokens.size() &lt; 2) {
+            continue;
+        }
+
+        Course course;
+        course.courseNumber = tokens[0];
+        course.courseName = tokens[1];
+
+        for (size_t i = 2; i &lt; tokens.size(); ++i) {
+            course.prerequisites.push_back(tokens[i]);
+        }
+
+        courseList.push_back(course);
+    }
+
+    file.close();
+}
+
+void printCourseList(const vector&lt;Course&gt;&amp; courseList) {
+    for (const auto&amp; course : courseList) {
+        cout &lt;&lt; course.courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; course.courseName &lt;&lt; endl;
+    }
+}
+
+Course* findCourse(vector&lt;Course&gt;&amp; courseList, const string&amp; courseNumber) {
+    for (auto&amp; course : courseList) {
+        if (course.courseNumber == courseNumber) {
+            return &amp;course;
+        }
+    }
+    return nullptr;
+}
+
+int main() {
+    vector&lt;Course&gt; courseList;
+    bool dataLoaded = false;
+    int choice;
+
+    while (true) {
+        cout &lt;&lt; &quot;\nMenu:\n&quot;;
+        cout &lt;&lt; &quot;1. Load Data Structure\n&quot;;
+        cout &lt;&lt; &quot;2. Print Course List\n&quot;;
+        cout &lt;&lt; &quot;3. Print Course\n&quot;;
+        cout &lt;&lt; &quot;9. Exit\n&quot;;
+        cout &lt;&lt; &quot;Enter your choice: &quot;;
+        cin &gt;&gt; choice;
+
+        if (cin.fail()) {
+            cin.clear();
+            cin.ignore(1000, &#x27;\n&#x27;);
+            cout &lt;&lt; &quot;Invalid input. Please enter a number from the menu.\n&quot;;
+            continue;
+        }
+
+        if (choice == 1) {
+            string fileName;
+            cout &lt;&lt; &quot;Enter the name of the input file (e.g., CS 300 ABCU_Advising_Program_Input.csv): &quot;;
+            cin.ignore();
+            getline(cin, fileName);
+
+            courseList.clear();
+            loadCourses(fileName, courseList);
+            sort(courseList.begin(), courseList.end(),
+                 [](const Course&amp; a, const Course&amp; b) {
+                     return a.courseNumber &lt; b.courseNumber;
+                 });
+
+            dataLoaded = true;
+            cout &lt;&lt; &quot;Courses loaded successfully.\n&quot;;
+
+        } else if (choice == 2) {
+            if (!dataLoaded) {
+                cout &lt;&lt; &quot;Please load the course data first.\n&quot;;
+                continue;
+            }
+            printCourseList(courseList);
+
+        } else if (choice == 3) {
+            if (!dataLoaded) {
+                cout &lt;&lt; &quot;Please load the course data first.\n&quot;;
+                continue;
+            }
+            string courseNumber;
+            cout &lt;&lt; &quot;Enter course number: &quot;;
+            cin &gt;&gt; courseNumber;
+            Course* course = findCourse(courseList, courseNumber);
+            if (course) {
+                printCourse(*course);
+            } else {
+                cout &lt;&lt; &quot;Course not found.\n&quot;;
+            }
+
+        } else if (choice == 9) {
+            cout &lt;&lt; &quot;Exiting program.\n&quot;;
+            break;
+
+        } else {
+            cout &lt;&lt; &quot;Invalid option. Try again.\n&quot;;
+        }
+    }
+
+    return 0;
+}
+</code></pre></details></section><section><h2>Enhanced application</h2><p><a href="artifacts/enhancement-two/enhancements/02_Algorithms_and_Data_Structures/ProjectTwo.cpp" download>Download ProjectTwo.cpp</a></p><details open><summary>Read ProjectTwo.cpp</summary><pre tabindex="0" aria-label="Enhanced application source code"><code>// CS 499 Milestone Three: enhanced CS 300 Course Adviser.
+// Hash-based catalog, validated prerequisite graph, and dependency-aware planning.
+// Original coursework is preserved separately. See README.md and docs/COMPLEXITY.md.
+#include &lt;iostream&gt;
+#include &lt;fstream&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+#include &lt;algorithm&gt;
+#include &lt;unordered_map&gt;
+#include &lt;unordered_set&gt;
+#include &lt;utility&gt;
+
+using namespace std;
+
+struct Course {
+    string courseNumber;
+    string courseName;
+    vector&lt;string&gt; prerequisites;
+};
+
+// Trim field boundaries while preserving internal whitespace and identifier case.
+// O(n) time and O(n) result storage for a string of length n.
+string trim(const string&amp; text) {
+    const string whitespace = &quot; \t\r\n\f\v&quot;;
+    size_t first = text.find_first_not_of(whitespace);
+
+    if (first == string::npos) {
+        return &quot;&quot;;
+    }
+
+    size_t last = text.find_last_not_of(whitespace);
+    return text.substr(first, last - first + 1);
+}
+
+#include &quot;course_planning.hpp&quot;
+
+// Parse and validate a candidate before replacing the active catalog.
+// Edges run from prerequisite to dependent; input order determines adjacency order.
+// Graph construction: O(V + E) expected time and structural space for bounded IDs.
+// Hash collisions can increase time to O(V * (V + E)); string costs also apply.
+// Cycles are rejected before committing the candidate catalog.
+bool loadValidatedCourses(
+    const string&amp; fileName,
+    unordered_map&lt;string, Course&gt;&amp; courses,
+    unordered_map&lt;string, vector&lt;string&gt;&gt;&amp; dependents,
+    vector&lt;string&gt;&amp; courseOrder,
+    string&amp; error,
+    vector&lt;string&gt;&amp; warnings) {
+
+    error.clear();
+    warnings.clear();
+
+    unordered_map&lt;string, Course&gt; temporaryCourses;
+    unordered_map&lt;string, vector&lt;string&gt;&gt; temporaryDependents;
+    vector&lt;string&gt; temporaryCourseOrder;
+
+    ifstream file(fileName);
+
+    if (!file.is_open()) {
+        error = &quot;Unable to open file: &quot; + fileName;
+        return false;
+    }
+
+    string line;
+    size_t lineNumber = 0;
+
+    while (getline(file, line)) {
+        ++lineNumber;
+
+        string prefix = &quot;Line &quot; + to_string(lineNumber) + &quot;: &quot;;
+
+        if (trim(line).empty()) {
+            continue;
+        }
+
+        if (line.find(&#x27;&quot;&#x27;) != string::npos) {
+            error = prefix + &quot;Quoted CSV fields are unsupported.&quot;;
+            return false;
+        }
+
+        vector&lt;string&gt; fields;
+        size_t start = 0;
+
+        while (true) {
+            size_t comma = line.find(&#x27;,&#x27;, start);
+
+            if (comma == string::npos) {
+                fields.push_back(trim(line.substr(start)));
+                break;
+            }
+
+            fields.push_back(trim(line.substr(start, comma - start)));
+            start = comma + 1;
+        }
+
+        if (fields.size() &lt; 2) {
+            error = prefix + &quot;Expected a course ID and name.&quot;;
+            return false;
+        }
+
+        if (fields[0].empty()) {
+            error = prefix + &quot;Missing course ID.&quot;;
+            return false;
+        }
+
+        if (fields[1].empty()) {
+            error = prefix + &quot;Missing course name.&quot;;
+            return false;
+        }
+
+        const string&amp; id = fields[0];
+
+        if (temporaryCourses.find(id) != temporaryCourses.end()) {
+            error = prefix + &quot;Duplicate course ID &#x27;&quot; + id + &quot;&#x27;.&quot;;
+            return false;
+        }
+
+        // Ignore empty trailing prerequisite fields.
+        while (fields.size() &gt; 2 &amp;&amp; fields.back().empty()) {
+            fields.pop_back();
+        }
+
+        Course course;
+        course.courseNumber = id;
+        course.courseName = fields[1];
+
+        unordered_set&lt;string&gt; seenPrerequisites;
+
+        for (size_t i = 2; i &lt; fields.size(); ++i) {
+            const string&amp; prerequisite = fields[i];
+
+            if (prerequisite.empty()) {
+                error = prefix + &quot;Empty intermediate prerequisite.&quot;;
+                return false;
+            }
+
+            if (!seenPrerequisites.insert(prerequisite).second) {
+                warnings.push_back(
+                    &quot;Warning, line &quot; + to_string(lineNumber) +
+                    &quot;: Repeated prerequisite &#x27;&quot; + prerequisite +
+                    &quot;&#x27; ignored.&quot;
+                );
+                continue;
+            }
+
+            course.prerequisites.push_back(prerequisite);
+        }
+
+        temporaryCourses.emplace(id, std::move(course));
+        temporaryCourseOrder.push_back(id);
+    }
+
+    if (file.bad() || (file.fail() &amp;&amp; !file.eof())) {
+        error = &quot;An error occurred while reading the file.&quot;;
+        return false;
+    }
+
+    if (temporaryCourses.empty()) {
+        error = &quot;The file contains no course records.&quot;;
+        return false;
+    }
+
+    if (temporaryCourses.size() != temporaryCourseOrder.size()) {
+        error = &quot;Temporary catalog consistency check failed.&quot;;
+        return false;
+    }
+
+    // Initialize an adjacency list for every course.
+    for (const string&amp; id : temporaryCourseOrder) {
+        temporaryDependents.emplace(id, vector&lt;string&gt;{});
+    }
+
+    // Validate prerequisites and construct directed edges.
+    for (const string&amp; id : temporaryCourseOrder) {
+        const Course&amp; course = temporaryCourses.at(id);
+
+        for (const string&amp; prerequisite : course.prerequisites) {
+            if (temporaryCourses.find(prerequisite) ==
+                temporaryCourses.end()) {
+
+                error = &quot;Course &#x27;&quot; + id +
+                        &quot;&#x27; references unknown prerequisite &#x27;&quot; +
+                        prerequisite + &quot;&#x27;.&quot;;
+                return false;
+            }
+
+            temporaryDependents.at(prerequisite).push_back(id);
+        }
+    }
+
+    vector&lt;string&gt; candidateOrder;
+    vector&lt;string&gt; cycle;
+    if (!buildTopologicalOrder(temporaryDependents, temporaryCourseOrder,
+                               candidateOrder, cycle, error)) {
+        return false;
+    }
+
+    // Replace the active catalog only after validation succeeds.
+    courses.swap(temporaryCourses);
+    dependents.swap(temporaryDependents);
+    courseOrder.swap(temporaryCourseOrder);
+
+    error.clear();
+    return true;
+}
+
+void printCourse(const Course&amp; course) {
+    cout &lt;&lt; course.courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; course.courseName &lt;&lt; endl;
+    if (!course.prerequisites.empty()) {
+        cout &lt;&lt; &quot;Prerequisites: &quot;;
+        for (size_t i = 0; i &lt; course.prerequisites.size(); ++i) {
+            cout &lt;&lt; course.prerequisites[i];
+            if (i != course.prerequisites.size() - 1) {
+                cout &lt;&lt; &quot;, &quot;;
+            }
+        }
+        cout &lt;&lt; endl;
+    } else {
+        cout &lt;&lt; &quot;Prerequisites: None&quot; &lt;&lt; endl;
+    }
+}
+
+// Sort a separate identifier list so graph traversal retains input-file order.
+// O(V log V) comparisons plus expected O(V) map retrievals; O(V) ID storage.
+// Variable-length string operations and pathological hash collisions add costs.
+void printCourseList(const unordered_map&lt;string, Course&gt;&amp; courses) {
+    vector&lt;string&gt; identifiers;
+    identifiers.reserve(courses.size());
+    for (const auto&amp; entry : courses) {
+        identifiers.push_back(entry.first);
+    }
+    sort(identifiers.begin(), identifiers.end());
+    for (const string&amp; id : identifiers) {
+        const Course&amp; course = courses.at(id);
+        cout &lt;&lt; course.courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; course.courseName &lt;&lt; endl;
+    }
+}
+
+// Display validated IDs as a dependency sequence, not a semester schedule.
+void printSequence(const string&amp; heading, const vector&lt;string&gt;&amp; ids,
+                   const unordered_map&lt;string, Course&gt;&amp; courses) {
+    cout &lt;&lt; heading &lt;&lt; &#x27;\n&#x27;;
+    if (ids.empty()) {
+        cout &lt;&lt; &quot;None.\n&quot;;
+    }
+    for (const string&amp; id : ids) {
+        const Course&amp; course = courses.at(id);
+        cout &lt;&lt; id &lt;&lt; &quot;, &quot; &lt;&lt; course.courseName &lt;&lt; &#x27;\n&#x27;;
+    }
+}
+
+int main() {
+    // One authoritative collection of course records. Lookup is O(1) average
+    // and O(V) worst case for bounded-length identifiers.
+    unordered_map&lt;string, Course&gt; courses;
+    // Prerequisite -&gt; dependent IDs; O(V + E) structural graph storage.
+    unordered_map&lt;string, vector&lt;string&gt;&gt; dependents;
+    // Preserve input-file order independently of alphabetical display.
+    vector&lt;string&gt; courseOrder;
+    bool dataLoaded = false;
+
+    while (true) {
+        cout &lt;&lt; &quot;\nMenu:\n&quot;;
+        cout &lt;&lt; &quot;1. Load Data Structure\n&quot;;
+        cout &lt;&lt; &quot;2. Print Course List\n&quot;;
+        cout &lt;&lt; &quot;3. Print Course\n&quot;;
+        cout &lt;&lt; &quot;4. Available Courses and Remaining Sequence\n&quot;;
+        cout &lt;&lt; &quot;5. Target Course Plan\n&quot;;
+        cout &lt;&lt; &quot;9. Exit\n&quot;;
+        cout &lt;&lt; &quot;Enter your choice: &quot;;
+
+        // Read complete lines to reject partial numbers and handle EOF cleanly.
+        string input;
+        if (!getline(cin, input)) {
+            break;
+        }
+        istringstream selection(input);
+        int choice;
+        string extra;
+        if (!(selection &gt;&gt; choice) || (selection &gt;&gt; extra)) {
+            cout &lt;&lt; &quot;Invalid input. Please enter a number from the menu.\n&quot;;
+            continue;
+        }
+
+        if (choice == 1) {
+            string fileName;
+            cout &lt;&lt; &quot;Enter the name of the input file (e.g., CS 300 ABCU_Advising_Program_Input.csv): &quot;;
+            if (!getline(cin, fileName)) {
+                break;
+            }
+            string error;
+            vector&lt;string&gt; warnings;
+            bool loaded = loadValidatedCourses(fileName, courses, dependents,
+                                               courseOrder, error, warnings);
+            if (loaded) {
+                dataLoaded = true;
+                cout &lt;&lt; &quot;Courses loaded successfully.\n&quot;;
+            } else {
+                cout &lt;&lt; &quot;Load failed: &quot; &lt;&lt; error &lt;&lt; &#x27;\n&#x27;;
+                if (dataLoaded) {
+                    cout &lt;&lt; &quot;Previous catalog remains available.\n&quot;;
+                }
+            }
+            for (const string&amp; warning : warnings) {
+                cout &lt;&lt; warning &lt;&lt; &#x27;\n&#x27;;
+            }
+        } else if (choice == 2) {
+            if (!dataLoaded) {
+                cout &lt;&lt; &quot;Please load the course data first.\n&quot;;
+                continue;
+            }
+            printCourseList(courses);
+        } else if (choice == 3) {
+            if (!dataLoaded) {
+                cout &lt;&lt; &quot;Please load the course data first.\n&quot;;
+                continue;
+            }
+            string courseNumber;
+            cout &lt;&lt; &quot;Enter course number: &quot;;
+            if (!getline(cin, courseNumber)) {
+                break;
+            }
+            courseNumber = trim(courseNumber);
+            auto found = courses.find(courseNumber);
+            if (found != courses.end()) {
+                printCourse(found-&gt;second);
+            } else {
+                cout &lt;&lt; &quot;Course not found.\n&quot;;
+            }
+        } else if (choice == 4 || choice == 5) {
+            if (!dataLoaded) {
+                cout &lt;&lt; &quot;Please load the course data first.\n&quot;;
+                continue;
+            }
+            string target;
+            if (choice == 5) {
+                cout &lt;&lt; &quot;Enter target course number: &quot;;
+                if (!getline(cin, target)) {
+                    break;
+                }
+                target = trim(target);
+            }
+            cout &lt;&lt; &quot;Completed courses (comma-separated, blank for none): &quot;;
+            string completedInput;
+            if (!getline(cin, completedInput)) {
+                break;
+            }
+            unordered_set&lt;string&gt; completed;
+            string error;
+            if (!parseCompletedCourses(completedInput, courses, completed, error)) {
+                cout &lt;&lt; &quot;Planning failed: &quot; &lt;&lt; error &lt;&lt; &#x27;\n&#x27;;
+                continue;
+            }
+            vector&lt;string&gt; topologicalOrder;
+            vector&lt;string&gt; cycle;
+            if (!buildTopologicalOrder(dependents, courseOrder,
+                                       topologicalOrder, cycle, error)) {
+                cout &lt;&lt; &quot;Planning failed: &quot; &lt;&lt; error &lt;&lt; &#x27;\n&#x27;;
+                continue;
+            }
+            if (choice == 4) {
+                printSequence(&quot;Available next:&quot;,
+                              findAvailableCourses(courses, courseOrder, completed), courses);
+                printSequence(&quot;Remaining prerequisite sequence:&quot;,
+                              buildRemainingSequence(topologicalOrder, completed), courses);
+            } else {
+                vector&lt;string&gt; plan;
+                if (!buildTargetPlan(target, courses, topologicalOrder, completed, plan, error)) {
+                    cout &lt;&lt; &quot;Planning failed: &quot; &lt;&lt; error &lt;&lt; &#x27;\n&#x27;;
+                    continue;
+                }
+                printSequence(&quot;Target prerequisite sequence:&quot;, plan, courses);
+            }
+        } else if (choice == 9) {
+            cout &lt;&lt; &quot;Exiting program.\n&quot;;
+            break;
+        } else {
+            cout &lt;&lt; &quot;Invalid option. Try again.\n&quot;;
+        }
+    }
+    return 0;
+}
+</code></pre></details></section><section><h2>Graph and planning algorithms</h2><p><a href="artifacts/enhancement-two/enhancements/02_Algorithms_and_Data_Structures/course_planning.hpp" download>Download course_planning.hpp</a></p><details open><summary>Read course_planning.hpp</summary><pre tabindex="0" aria-label="Graph and planning algorithms source code"><code>#ifndef CS499_COURSE_PLANNING_HPP
+#define CS499_COURSE_PLANNING_HPP
+
+// Course planning functions: include after the existing Course and trim definitions.
+// These functions operate on a structurally validated catalog.
+#include &lt;cstddef&gt;
+#include &lt;algorithm&gt;
+#include &lt;string&gt;
+#include &lt;unordered_map&gt;
+#include &lt;unordered_set&gt;
+#include &lt;vector&gt;
+
+struct DfsFrame {
+    std::string courseId;
+    std::size_t nextNeighbor = 0;
+};
+
+enum class VisitState { Unvisited, Active, Finished };
+
+// Expected O(V + E) time, O(V) auxiliary storage for bounded IDs.
+// Hash collisions and variable-length string operations can increase time.
+// Input: validated vertices and prerequisite -&gt; dependent edges.
+// Success: complete prerequisite-first order, empty cycle and error.
+// Failure: empty order, complete closed cycle path, explanatory error.
+inline bool buildTopologicalOrder(
+    const std::unordered_map&lt;std::string, std::vector&lt;std::string&gt;&gt;&amp; dependents,
+    const std::vector&lt;std::string&gt;&amp; courseOrder,
+    std::vector&lt;std::string&gt;&amp; topologicalOrder,
+    std::vector&lt;std::string&gt;&amp; cycle,
+    std::string&amp; error) {
+    topologicalOrder.clear();
+    cycle.clear();
+    error.clear();
+
+    std::unordered_map&lt;std::string, VisitState&gt; states;
+    states.reserve(courseOrder.size());
+    for (const auto&amp; id : courseOrder) {
+        states.emplace(id, VisitState::Unvisited);
+    }
+
+    std::vector&lt;DfsFrame&gt; stack;
+    stack.reserve(courseOrder.size());
+    topologicalOrder.reserve(courseOrder.size());
+
+    for (const auto&amp; root : courseOrder) {
+        if (states.at(root) != VisitState::Unvisited) {
+            continue;
+        }
+        states.at(root) = VisitState::Active;
+        stack.push_back({root, 0});
+
+        while (!stack.empty()) {
+            DfsFrame&amp; frame = stack.back();
+            const auto&amp; neighbors = dependents.at(frame.courseId);
+
+            if (frame.nextNeighbor == neighbors.size()) {
+                states.at(frame.courseId) = VisitState::Finished;
+                topologicalOrder.push_back(frame.courseId);
+                stack.pop_back();
+                continue;
+            }
+
+            // Advance the frame before pushing another frame.
+            const std::string&amp; neighbor = neighbors[frame.nextNeighbor++];
+            VisitState&amp; state = states.at(neighbor);
+            if (state == VisitState::Finished) {
+                continue;
+            }
+            if (state == VisitState::Active) {
+                bool inCycle = false;
+                for (const auto&amp; active : stack) {
+                    if (active.courseId == neighbor) {
+                        inCycle = true;
+                    }
+                    if (inCycle) {
+                        cycle.push_back(active.courseId);
+                    }
+                }
+                cycle.push_back(neighbor);
+                error = &quot;Circular prerequisite dependency: &quot;;
+                for (std::size_t i = 0; i &lt; cycle.size(); ++i) {
+                    if (i != 0) {
+                        error += &quot; -&gt; &quot;;
+                    }
+                    error += cycle[i];
+                }
+                topologicalOrder.clear();
+                return false;
+            }
+            state = VisitState::Active;
+            stack.push_back({neighbor, 0});
+        }
+    }
+
+    std::reverse(topologicalOrder.begin(), topologicalOrder.end());
+    return true;
+}
+
+// Expected O(Bc + K + Ec) time and O(K) structural auxiliary space; see COMPLEXITY.md.
+// Blank input means none. Other input is comma-separated, trimmed, case-sensitive
+// IDs. Reject empty fields, unknown IDs, or missing completed prerequisites.
+// Deduplicate repeated IDs. On failure, leave completed unchanged.
+inline bool parseCompletedCourses(
+    const std::string&amp; input,
+    const std::unordered_map&lt;std::string, Course&gt;&amp; courses,
+    std::unordered_set&lt;std::string&gt;&amp; completed,
+    std::string&amp; error) {
+    error.clear();
+    std::unordered_set&lt;std::string&gt; candidate;
+    std::vector&lt;std::string&gt; inputOrder;
+
+    if (!trim(input).empty()) {
+        std::size_t start = 0;
+        while (true) {
+            const auto comma = input.find(&#x27;,&#x27;, start);
+            const std::string id = trim(input.substr(start,
+                comma == std::string::npos ? std::string::npos : comma - start));
+            if (id.empty()) {
+                error = &quot;Empty completed-course ID.&quot;;
+                return false;
+            }
+            if (courses.find(id) == courses.end()) {
+                error = &quot;Unknown completed course &#x27;&quot; + id + &quot;&#x27;.&quot;;
+                return false;
+            }
+            if (candidate.insert(id).second) {
+                inputOrder.push_back(id);
+            }
+            if (comma == std::string::npos) {
+                break;
+            }
+            start = comma + 1;
+        }
+    }
+
+    for (const auto&amp; id : inputOrder) {
+        for (const auto&amp; prerequisite : courses.at(id).prerequisites) {
+            if (candidate.find(prerequisite) == candidate.end()) {
+                error = &quot;Completed course &#x27;&quot; + id +
+                        &quot;&#x27; is missing completed prerequisite &#x27;&quot; + prerequisite + &quot;&#x27;.&quot;;
+                return false;
+            }
+        }
+    }
+    completed.swap(candidate);
+    return true;
+}
+
+// Expected O(V + E) time; result stores at most V identifiers.
+// Preconditions: structurally valid catalog and validated completed set.
+// Return unfinished courses whose direct prerequisites are all completed,
+// preserving courseOrder. Do not mark recommended courses as completed.
+inline std::vector&lt;std::string&gt; findAvailableCourses(
+    const std::unordered_map&lt;std::string, Course&gt;&amp; courses,
+    const std::vector&lt;std::string&gt;&amp; courseOrder,
+    const std::unordered_set&lt;std::string&gt;&amp; completed) {
+    std::vector&lt;std::string&gt; available;
+    for (const auto&amp; id : courseOrder) {
+        if (completed.find(id) != completed.end()) {
+            continue;
+        }
+        bool eligible = true;
+        for (const auto&amp; prerequisite : courses.at(id).prerequisites) {
+            if (completed.find(prerequisite) == completed.end()) {
+                eligible = false;
+                break;
+            }
+        }
+        if (eligible) {
+            available.push_back(id);
+        }
+    }
+    return available;
+}
+
+// Expected O(V) filtering time; result stores at most V identifiers.
+// Preconditions: valid full-catalog topological order and completed set.
+// Keep the supplied order, excluding completed IDs.
+inline std::vector&lt;std::string&gt; buildRemainingSequence(
+    const std::vector&lt;std::string&gt;&amp; topologicalOrder,
+    const std::unordered_set&lt;std::string&gt;&amp; completed) {
+    std::vector&lt;std::string&gt; remaining;
+    for (const auto&amp; id : topologicalOrder) {
+        if (completed.find(id) == completed.end()) {
+            remaining.push_back(id);
+        }
+    }
+    return remaining;
+}
+
+// Expected O(V + Vt + Et) here; building the supplied full order costs O(V + E).
+// Closure and stack require O(Vt) structural space, plus the output plan.
+// Preconditions: acyclic catalog, valid full topological order and completed set.
+// Reject an unknown target with an empty plan and explanatory error.
+// Traverse prerequisite lists backward using a stack and visited set, then
+// filter the full topological order to the closure, excluding completed IDs.
+// A completed target succeeds with an empty plan and empty error.
+inline bool buildTargetPlan(
+    const std::string&amp; target,
+    const std::unordered_map&lt;std::string, Course&gt;&amp; courses,
+    const std::vector&lt;std::string&gt;&amp; topologicalOrder,
+    const std::unordered_set&lt;std::string&gt;&amp; completed,
+    std::vector&lt;std::string&gt;&amp; plan,
+    std::string&amp; error) {
+    plan.clear();
+    error.clear();
+    if (courses.find(target) == courses.end()) {
+        error = &quot;Unknown target course &#x27;&quot; + target + &quot;&#x27;.&quot;;
+        return false;
+    }
+    if (completed.find(target) != completed.end()) {
+        return true;
+    }
+
+    std::unordered_set&lt;std::string&gt; required;
+    std::vector&lt;std::string&gt; stack;
+    required.insert(target);
+    stack.push_back(target);
+    while (!stack.empty()) {
+        const std::string id = stack.back();
+        stack.pop_back();
+        for (const auto&amp; prerequisite : courses.at(id).prerequisites) {
+            if (required.insert(prerequisite).second) {
+                stack.push_back(prerequisite);
+            }
+        }
+    }
+    for (const auto&amp; id : topologicalOrder) {
+        if (required.find(id) != required.end() &amp;&amp;
+            completed.find(id) == completed.end()) {
+            plan.push_back(id);
+        }
+    }
+    return true;
+}
+
+#endif
+</code></pre></details></section></main><footer>Joshua Kelly · Computer Science · Software Engineering<br><a href="https://github.com/joshuamkelly/joshuamkelly.github.io">Portfolio repository on GitHub</a></footer></body></html>
